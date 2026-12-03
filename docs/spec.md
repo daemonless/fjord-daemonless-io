@@ -1,13 +1,14 @@
 ---
 title: "FJORD Specification"
-description: "FreeBSD Jail Orchestration Runtime Descriptor — A vendor-neutral standard for packaging, distributing, and orchestrating OCI container applications on FreeBSD and Linux."
+description: "FreeBSD Jail Orchestration Runtime Descriptor: a vendor-neutral standard for packaging, distributing, and orchestrating OCI container applications on FreeBSD and Linux."
 ---
 
 # FJORD Specification (Draft)
 
 **FreeBSD Jail Orchestration Runtime Descriptor**<br>
-**Status**: Draft. Manifests and catalogs on the wire say format version `0.1`; the [implementation status](#implementation-status) table says what fjord 0.4 and the daemonless catalog implement, and what is still a proposal.<br>
-**Scope**: Standardized Metadata and Orchestration for OCI Containers on FreeBSD and Linux<br>
+**Status**: Draft. Manifests and catalogs on the wire say format version `0.1`; the [implementation status](#implementation-status) table says what fjord 0.5 and the daemonless catalog implement today, and what is still a proposal.<br>
+**Schemas**: [`fjord-compose-v1.json`](schemas/fjord-compose-v1.json) (manifest) &middot; [`fjord-catalog-v1.json`](schemas/fjord-catalog-v1.json) (catalog index)<br>
+**Scope**: Metadata and Orchestration Schema for OCI Containers and Jails on FreeBSD and Linux<br>
 **Author**: Michael Johnson (`michaeljohnson@ahze.net`)
 
 ---
@@ -51,14 +52,14 @@ FJORD defines a vendor-neutral schema for host-level hints and UI orchestration.
 
 ### 1.4 Security &amp; Threat Mitigation
 
-`x-fjord` adds no execution hooks of its own: it is declarative metadata and typed variables, and clients create folders and apply permissions through their own routines rather than running scripts from `x-fjord`. A manifest is still a Compose file (and may carry an [AppJail bundle](#210-appjail-the-appjail-bundle)), so it runs what its images, Compose services, and Makejail say — adding a catalog means trusting it.
+`x-fjord` adds no execution hooks of its own: it is declarative metadata and typed variables, and clients create folders and apply permissions through their own routines rather than running scripts from `x-fjord`. A manifest is still a Compose file (and may carry an [AppJail bundle](#210-appjail-the-appjail-bundle)), so it runs what its images, Compose services, and Makejail say; adding a catalog means trusting it.
 
 ### 1.5 System Assumptions
 
 A compliant FJORD host environment provides:
 
 - **FreeBSD 15+ or Linux**: FreeBSD 15+ for modern jail parameters and OCI jail runtimes (`ocijail`, `appjail`), or Linux with rootful Podman.
-- **ZFS**: Recommended on FreeBSD. Today a `zfs_dataset` variable is a folder under the client's app data location; creating a real dataset with tuned properties is proposed.
+- **ZFS**: Recommended on FreeBSD. When the client's app data root lives on ZFS, `fjord` creates a per-app child dataset (`<root>/<stack>`) for `zfs_dataset` variables; creating datasets with custom `zfs_properties` tuning is proposed.
 - **OCI-Compliant Runtime**: An engine capable of pulling OCI images and, on FreeBSD, applying jail annotations (e.g. Podman with `ocijail`, or AppJail).
 - **VNET / Bridge / Macvlan Support**: Kernel VNET support (`if_epair` on FreeBSD) or macvlan/bridge networking (on Linux) for network-isolated workloads.
 - **Privilege Escalation**: Administrative access for pre-flight folder creation, network setup, and permission application.
@@ -67,24 +68,38 @@ A compliant FJORD host environment provides:
 
 ## Implementation status
 
-What fjord 0.4 and the daemonless catalog implement today, and what this draft still proposes. Proposed items are open for discussion; nothing published depends on them.
+What fjord 0.5 and the daemonless catalog implement today, and what this draft still proposes. Proposed items are open for discussion; nothing published depends on them.
 
 | Area | Implemented | Proposed |
 | :--- | :--- | :--- |
 | [`info`](#21-info-application-metadata) | `id`, `name`, `description`, `category`, `class` (`service`, `stack`, `part`), `icon`, `version`, `upstream_url`, `web_url`, `web_port` / `web_https` (the Open link), `own_origin`, `name_env`, `only_for_archs` | `requires`, `health_url`, classes `agent` / `gui` |
-| [`variables`](#22-variables-install-prompts) | types `port`, `string`, `secret`, `path`, `zfs_dataset`, `image_tag`, `public_url`; `label`, `default`, `optional`, `level`, `generate`, `host_permissions`, `image`; required secrets are generated (64 hex chars, or 20 unambiguous letters and digits for `login.password`) | `network_interface`; real ZFS datasets with `zfs_properties`; `needs: domain` on `public_url`, `behind_proxy` |
-| [`variants`](#23-variants-image-tags) | the image's tags to pick from (`id`, `label`, `default`, `version`, `aliases`); the client asks the registry what each tag is built for | — |
-| [`networking`, `hostnames`](#24-networking-and-hostnames-stacks) | per service `default` or `private`, `*` for the rest; the variable each service is found by | — |
-| [`choices`](#25-choices-questions-at-install) | a database (`sqlite`, `postgres`, `mariadb`, `external`) or a part, with everything each answer adds, drops, sets and asks for | — |
-| [`login`](#26-login-app-sign-in) | `user`, `password` (a literal default or `${VAR}`), and `note`, shown beside Open so the person knows how to sign in | — |
-| [`provides.names`](#27-providesnames-names-and-https) | `port`, `key`, `setup_token`, `client_url`, `client_id`, `client_name` on a reverse-proxy stack that gives other apps names and HTTPS | — |
-| [`appjail`](#210-appjail-the-appjail-bundle) | the AppJail bundle (`director`, `makejail`, `template_conf`, `env_defaults`, `extras`), run as-is by `appjail-director`; each choice option carries its AppJail form | — |
-| [Jail annotations](#28-freebsd-jail-annotations) | `org.freebsd.jail.*` in a service's `annotations:` | — |
-| [`host`](#29-host-proposed) | — | `vnet_required`, `vnet_bridge`, `devfs_rules`, `min_freebsd_version` |
+| [`variables`](#22-variables-install-prompts) | types `port`, `string`, `secret`, `path`, `zfs_dataset` (a per-app ZFS child dataset when the app data root is a dataset mountpoint, else a folder), `image_tag`, `public_url` (`needs: domain`); `label`, `default`, `optional`, `level`, `generate`, `format` (`hex`, `base64`), `behind_proxy`, `host_permissions`, `image`; required secrets are generated (64 hex chars, 32-byte standard base64 when `format: base64`, or 20 unambiguous letters and digits for `login.password`) | `network_interface`; `zfs_properties` tuning |
+| [`variants`](#23-variants-image-tags) | the image's tags to pick from (`id`, `label`, `default`, `version`, `aliases`); the client asks the registry what each tag is built for | - |
+| [`networking`, `hostnames`](#24-networking-and-hostnames-stacks) | per service `default` or `private`, `*` for the rest; the variable each service is found by | - |
+| [`choices`](#25-choices-questions-at-install) | a database (`sqlite`, `postgres`, `mariadb`, `external`) or a part, with everything each answer adds, drops, sets and asks for | - |
+| [`login`](#26-login-app-sign-in) | `user`, `password` (a literal default or `${VAR}`), and `note`, shown beside Open so the person knows how to sign in | - |
+| [`provides.names`](#27-providesnames-names-and-https) | `port`, `key`, `setup_token`, `client_url`, `client_id`, `client_name` on a reverse-proxy stack that gives other apps names and HTTPS | - |
+| [`appjail`](#210-appjail-the-appjail-bundle) | the AppJail bundle (`director`, `makejail`, `template_conf`, `env_defaults`, `extras`), run as-is by `appjail-director`; each choice option carries its AppJail form | - |
+| [Jail annotations](#28-freebsd-jail-annotations) | `org.freebsd.jail.*` in a service's `annotations:` | - |
+| [`host`](#29-host-proposed) | - | `vnet_required`, `vnet_bridge`, `devfs_rules`, `min_freebsd_version` |
 | [Catalog](#3-catalog-distribution) | per catalog `catalog.json` (with `os` and stack `parts`), `manifests/<id>.yaml`, `icons/`, plus `sources.json` published by the catalog builder; several catalogs merged in one store by base URL, filtered by what the host OS can run | `catalog_version`, per-app `updated` |
-| [Install](#41-install) | manifest → choices → app data location → generated secrets → pre-flight (ports, addresses, the tag's architecture), refused before anything is written → app data folders → networks → `.env` → engine → stay-up check and optional name | `min_freebsd_version` and VNET checks, `zfs create`, devfs rules |
-| [Teardown](#42-teardown) | stop and remove; app data kept unless the user asks to delete it; a private network goes with its stack | — |
-| [Update](#43-update) | per service or across all behind stacks (**Update all**): the change in words (patch, minor, major, a new build) with the package diff; recreate, a 30 s health watch, roll back; `.env` kept | a prompt for variables a new manifest adds |
+| [Install](#41-install) | manifest → choices → app data location → generated secrets → pre-flight (ports, addresses, the tag's architecture), refused before anything is written → app data folders / ZFS datasets → networks → `.env` → engine → stay-up check and optional name | `min_freebsd_version` and VNET checks, `zfs_properties` tuning, devfs rules |
+| [Teardown](#42-teardown) | stop and remove; app data kept unless the user asks to delete it; deleting with data destroys the app's dataset and the snapshots fjord took for it (including on a shared dataset); a private network goes with its stack | - |
+| [Update](#43-update) | per service or across behind stacks (**Update all**): version change + SBOM package diff; pre-update ZFS snapshot; recreate + 30 s health watch; **Roll back** restores the image and offers data restore; **Keep up to date** applies rebuilds and minor versions in a nightly window after a 24 h soak and undoes failed runs | a prompt for variables a new manifest adds |
+| [History](#44-history) | durable record per stack of what happened (install, update, roll back, restore, start, stop, delete) and who triggered it (a person or automatic), with secret-redacted failure log excerpts | - |
+
+### Engine Materialization Matrix
+
+A single catalog manifest can target both engines, while the files written into `/var/db/fjord/stacks/<stack>/` match the chosen engine:
+
+| Capability | Podman Engine (FreeBSD &amp; Linux) | AppJail Engine (FreeBSD) |
+| :--- | :--- | :--- |
+| **On-disk files** | `compose.yaml` (`x-fjord` stripped) + `.env` | `appjail-director.yml` + `Makejail` + `template.conf` + `.env` |
+| **Docker / Compose portability** | Runs unmodified with `podman-compose` or `docker compose` | Native FreeBSD `appjail-director` bundle (requires `x-fjord.appjail` in the manifest) |
+| **Per-app ZFS datasets &amp; restore points** | Supported on ZFS App Data roots | Supported on ZFS App Data roots |
+| **SBOM diffs, 30 s watch &amp; Roll back** | Supported (per service &amp; **Update all**) | Supported (per service &amp; **Update all**) |
+| **LAN &amp; private stack networks** | FreeBSD `cni-epair` / `netavark`; Linux `macvlan` / `netavark` | FreeBSD VNET `virtualnet` / bridge (`dhclient` or static) |
+| **Named remote volumes (`nfs://` / `smb://`)** | Supported (`nfs://` on FreeBSD &amp; Linux; `smb://` on Linux) | Host-mounted directory paths only |
 
 ---
 
@@ -238,7 +253,7 @@ Each variable is a prompt in the install wizard and a line in `.env`. The compos
 | `secret` | Masked field | A password or key. See **Secrets** below. |
 | `port` | Port number | 1–65535. Checked for a clash with ports in use before install. |
 | `path` | Host folder picker | An absolute host path. An empty default asks for the user's own folder (a media library); with `optional: true` it may stay empty. |
-| `zfs_dataset` | App data folder | A folder the client makes for the app. A relative default resolves under the client's app data location and the stack's own folder; the client applies `host_permissions`. |
+| `zfs_dataset` | App data folder | A folder or per-app ZFS child dataset subdirectory the client makes for the app. A relative default resolves under the client's app data location and the stack's own dataset or folder; the client applies `host_permissions`. |
 | `image_tag` | Tag picker | The tag of the image named by `image`, in a stack that runs several images. It follows the tag picked for the stack unless the user changes it; the client lists the tags the registry publishes for that image. |
 | `public_url` | Address field | The address the app is opened at (links in mail it sends, sign-up checks). `http://` or `https://` with a host, optionally a port and path. The client suggests one from where the install puts the app. With `needs: domain`, only `https://` and a domain name. |
 
@@ -246,7 +261,7 @@ Each variable is a prompt in the install wizard and a line in `.env`. The compos
 
 A secret's `default` is a placeholder (`changeme`, `your-encryption-key-here`), never a value to install: every install that kept it would share the same password.
 
-- A **required** secret (`optional` not `true`) that the user leaves empty MUST be generated by the client: fjord generates 64 random hex characters (or 20 unambiguous letters and digits when [`login.password`](#26-login-app-sign-in) points at the variable) and names the variable in its output.
+- A **required** secret (`optional` not `true`) that the user leaves empty MUST be generated by the client: fjord generates 64 random hex characters by default, 32 random bytes encoded as standard base64 when **`format: base64`** is set, or 20 unambiguous letters and digits when [`login.password`](#26-login-app-sign-in) points at the variable, and names the variable in its output.
 - With **`generate: false`** the value cannot be made up (a tunnel token from a provider's dashboard). The client asks for it and does not install without it.
 - An **optional** secret left empty stays empty: for some apps empty means "off".
 - On a reinstall over kept app data, the client SHOULD reuse the secrets the data was set up with; new ones would lock the app out of its own database.
@@ -473,7 +488,7 @@ Not implemented by any client yet. Proposed host preparation before install:
 | `devfs_rules` | list | devfs rules for hardware passthrough (`add path 'drm/*' unhide` for a GPU). |
 | `min_freebsd_version` | string | The oldest FreeBSD release the app runs on (`"15.0"`). |
 
-With them, two proposed additions to [`variables`](#22-variables-install-prompts): a `network_interface` type (pick a host interface or bridge), and `zfs_properties` on a `zfs_dataset` (`recordsize`, `compression`) for a real ZFS dataset instead of a folder.
+With them, two proposed additions to [`variables`](#22-variables-install-prompts): a `network_interface` type (pick a host interface or bridge), and `zfs_properties` on a `zfs_dataset` (`recordsize`, `compression`) for tuning per-app ZFS datasets.
 
 ---
 
@@ -588,7 +603,7 @@ A client SHOULD refresh a catalog on its own, on a schedule (fjord: every 6 hour
 3. **App data**: pick the app data location. Relative `zfs_dataset` defaults resolve under it, in the stack's own folder; [path placeholders](#path-placeholders) expand.
 4. **Secrets**: reuse the secrets of kept app data; generate every required secret still empty ([rules](#secrets)).
 5. **Pre-flight**: refuse before changing anything if a port or address is taken, or an image's chosen tag has no build for the host's architecture (every service's, not only the main image's). Nothing is written until it passes.
-6. **Folders**: make the app data folders and apply `host_permissions`.
+6. **Folders &amp; datasets**: create the stack's ZFS child dataset when the App Data location is a ZFS dataset mountpoint (else a plain directory), create its `zfs_dataset` subfolders, and apply `host_permissions` safely without traversing symlinks.
 7. **Networks**: put each service where [`networking`](#24-networking-and-hostnames-stacks) says; set [`hostnames`](#24-networking-and-hostnames-stacks) variables to service names.
 8. **`.env`**: write every value beside the compose. The compose is not edited.
 9. **Run**: hand it to the engine (`podman-compose` or, with the [bundle](#210-appjail-the-appjail-bundle), `appjail-director`), verify the containers stay up, and if a name was requested, register it with the names provider in the daemon.
@@ -596,12 +611,19 @@ A client SHOULD refresh a catalog on its own, on a schedule (fjord: every 6 hour
 ### 4.2 Teardown
 
 1. **Stop**: stop the services and remove their containers or jails.
-2. **Data**: keep the app data unless the user asks to delete it.
+2. **Data**: keep the app data unless the user asks to delete it. Deleting data destroys the app's own ZFS dataset and the snapshots the client took for it (including snapshots taken on a dataset shared with other apps, never touching another app's data).
 3. **Networks**: remove a stack's private network with the stack.
 
 ### 4.3 Update
 
 1. **Say what changes**: per service, the version change in words (patch, minor, major, or a new build of the same version) and the package diff.
-2. **Pull and recreate**: pull the new image and recreate the service (or update every behind stack in sequence via **Update all**). `.env` stays as it is.
-3. **Watch**: check that the service stays up for 30 seconds. If it does not, roll back to the image it ran before.
-4. **New variables** (proposed): when a new manifest adds variables, ask for the missing ones before recreating.
+2. **Snapshot**: before recreating on a ZFS-backed stack, snapshot the app's dataset (or the dataset its folder lives in), named for the stack. Automatic updates require a snapshot on ZFS-backed stacks; manual updates proceed and note if snapshotting was unavailable.
+3. **Pull and recreate**: pull the new image and recreate the service (or update every behind stack in sequence via **Update all**). `.env` stays as it is.
+4. **Watch**: check that the service stays up for 30 seconds. If it does not, roll back to the image it ran before.
+5. **Roll back** (manual): restore the image digest it ran before, and on request restore the app's data from a snapshot (preserving current data as a kept copy when asked).
+6. **Keep up to date** (optional per stack): rebuilds and minor versions are applied in a configurable nightly window once seen for 24 hours; major versions wait for a person. A failed automatic update rolls back immediately and records a failure notice; two automatic failures in a day pause automatic updates on the host.
+7. **New variables** (proposed): when a new manifest adds variables, ask for the missing ones before recreating.
+
+### 4.4 History
+
+Clients SHOULD keep a durable per-stack record of lifecycle actions (install, update, roll back, restore, start, stop, delete), who triggered each action (a person or automatic), and its outcome, retained even after the stack is deleted. On-disk storage format is implementation-defined, and captured failure excerpts MUST redact declared secret values and inline URL credentials.

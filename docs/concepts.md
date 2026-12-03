@@ -85,18 +85,18 @@ Storage Layout
     └── /tank/downloads/
 ```
 
-- **App Data**: Internal state directories created automatically with the container's `PUID`/`PGID` (and labeled for SELinux on enforcing Linux hosts).
+- **App Data**: Internal state directories created automatically with the container's `PUID`/`PGID` (and labeled for SELinux on enforcing Linux hosts). When the App Data root lives on ZFS, each new app gets its own child dataset (`zroot/containers/<stack>`) to support per-app restore points and clean rollback; existing plain-folder apps can be migrated into datasets from **Settings → Storage**, and stateless apps are labeled **No app data**.
 - **Folder Sets**: Reusable host path groups (`Media`, `Downloads`, `Photos`, `Backups`) defined once in **Settings → Storage** and attached in one click during install.
 
 ---
 
-## 5. Daemon-Owned Verification &amp; Health
+## 5. Daemon-Owned Verification, History &amp; Health
 
 Delayed outcomes belong to `fjordd`, never to an open browser tab:
 
-1. **Pre-flight**: Probes ports, validates LAN/VLAN wire subnets and IP collisions, and creates App Data directories before launch.
+1. **Pre-flight**: Probes ports, validates LAN/VLAN wire subnets and IP collisions, checks image architecture availability, and creates App Data directories or ZFS datasets before launch.
 2. **Post-action stay-up watch**: Every install, update, apply, and rollback watches the target containers or jails to verify they stay running, then registers any requested [HTTPS name](networking.md#names-and-local-https).
-3. **Continuous health &amp; host conditions**: Background loops monitor container exit codes, restart counts, healthchecks, engine sockets, PF anchors, and `cni-epair` versions, triggering per-stack recovery policies (`do nothing`, `restart`, `stop`) and surfacing host issues in a persistent banner.
+3. **History &amp; continuous health**: Background loops monitor container exit codes, restart counts, healthchecks, engine sockets, PF anchors, and `cni-epair` versions, triggering per-stack recovery policies (`do nothing`, `restart`, `stop`), recording durable action history with secret-redacted failure log excerpts, collapsing repeated unattended failures into counted notices, and surfacing host issues in a persistent banner.
 
 ---
 
@@ -107,3 +107,38 @@ See the [FJORD Specification](spec.md) for the wire schema and provider contract
 - **Install**: Computes the install plan (`/api/apps/<id>/plan`), runs pre-flight, provisions App Data folders, writes `.env` and compose/director files, launches the stack, verifies stay-up health, and registers its optional HTTPS name.
 - **Update &amp; Rollback**: Diffs versions and SBOM packages, pulls new images safely before teardown, watches new containers for 30 seconds, and records previous digests for one-click rollback.
 - **Delete**: Verifies the stack is stopped, removes containers/jails, private networks, and registered proxy names, and preserves App Data on disk unless `--purge-data` / data deletion is explicitly confirmed.
+
+---
+
+## 7. How fjord Compares
+
+| Tool | Primary Model | State Storage | FreeBSD Jails / ZFS | Best Fit |
+| :--- | :--- | :--- | :--- | :--- |
+| **fjord** | Compose + AppJail stack manager &amp; app store | Plain files on disk (`compose.yaml`, `.env`, `state.json`) | Native (`ocijail` + AppJail + per-app ZFS datasets &amp; restore points) | Single-host FreeBSD or Linux servers wanting app-store convenience with plain Compose files |
+| **Portainer** | Multi-environment Docker / K8s dashboard | Internal database | Linux-only | Teams managing many Docker or Kubernetes clusters |
+| **Dockge** | Lightweight `compose.yaml` web editor | Plain `compose.yaml` files on disk | Linux-only (no jail/ZFS/SBOM/LAN awareness) | Linux users who only want a browser YAML editor |
+| **Komodo** | Multi-server build &amp; GitOps automation | MongoDB / database | Linux-only | Multi-host CI/CD and Git-driven Docker fleets |
+| **Bastille / `iocage`** | Traditional FreeBSD jail managers | Host jail fstab &amp; rc scripts | Native FreeBSD base-system jails &amp; ZFS | Hand-crafted FreeBSD base jails (`pkg` / source pets) |
+| **Sylve / FreeCORE** | Full FreeBSD hypervisor / NAS platforms | Platform state + ZFS | Native Bhyve VMs, Jails, ZFS pools &amp; Daemonless images | Full VM + storage appliance management on FreeBSD |
+
+---
+
+## 8. For FreeBSD Jail Administrators
+
+If you manage FreeBSD servers with `jail.conf`, `bastille`, `iocage`, or raw `appjail`, here is the exact boundary of what `fjordd` touches on your host:
+
+- **Contained state tree**: All `fjord` state lives under `/var/db/fjord/` (`stacks/`, `settings.json`, `auth.json`, `history/`, `backups/`) and your configured App Data dataset (for example `zroot/containers/<stack>`). Stopping or uninstalling `sysutils/fjord` leaves your running containers, jails, `compose.yaml` files, and ZFS datasets intact.
+- **Explicit host setup**: `fjordd` never silently rewrites `/etc/pf.conf`, `/etc/rc.conf`, or `/boot/loader.conf` behind your back. **Setup** and **System → Checks** show every missing Packet Filter anchor (`cni-rdr/*`, `appjail-nat/*`, or `netavark`) and service toggle with the exact shell command or a one-click **Set up** action.
+- **Migrating from `bastille` or `iocage` pet jails**: `fjord` manages immutable OCI/AppJail application stacks rather than mutable base-system pet jails. To migrate an app (such as Radarr, Plex, or Jellyfin) from a `bastille` or `iocage` jail, install the app in `fjord`, stop both instances, copy the application's config directory (for example `/usr/local/radarr` or `/config`) into `/var/db/fjord/containers/<stack>/config`, fix UID/GID ownership (`1000:1000`), and start the `fjord` stack. Standalone `podman run` containers and `appjail` jails can be converted directly in place via **Adopt**.
+- **Catalog provenance &amp; independence**: The default FreeBSD catalog is built openly from the [Daemonless](https://github.com/daemonless) repositories using `dbuild` and FreeBSD VM integration tests, publishing per-image SBOMs (`sbom.json`). You can disable the default catalog or attach your own static HTTPS catalog in **Settings → Catalogs**; installed stacks continue running from `/var/db/fjord/stacks/` even if a catalog URL is offline.
+
+---
+
+## 9. When Not to Use fjord
+
+`fjord` stays deliberately focused on single-host container and jail stacks. Another tool will serve you better when you need:
+
+- **Multi-node high availability or auto-scaling**: Use Kubernetes, Nomad, or AppJail Overlord if workloads must fail over automatically across machines.
+- **Untrusted multi-tenant hosting**: Anyone signed in to `fjord` holds root-equivalent authority on that host (see [Security &amp; Threat Model](security.md)).
+- **Virtual machines or ZFS pool administration**: Use [Sylve](https://sylve.io) for Bhyve VMs alongside jails, or [FreeCORE](https://freecore.org) for dedicated NAS pool and share management.
+- **Hand-crafted FreeBSD base-system pet jails**: Keep using `jail.conf` or `bastille` for long-lived SSH/build hosts customized by hand.

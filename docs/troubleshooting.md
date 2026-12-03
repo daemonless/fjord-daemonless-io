@@ -53,7 +53,7 @@ The **System** page and top **Conditions** banner continuously audit host readin
 ### Packet Filter (PF) Anchors for Podman &amp; AppJail (FreeBSD)
 
 - **Symptom**: Bridge-networked containers start cleanly, but inbound connections to published ports time out; or AppJail fails with `The nat command requires appjail-nat/jail/*` (exit code 78).
-- **Remediation**: Click **Set up** on **Setup** / **System** to add the anchors automatically, or place them in `/etc/pf.conf` above filter rules (replacing `$ext_if` with your uplink interface) and reload with `pfctl -f /etc/pf.conf`:
+- **Remediation**: Click **Set up** on **Setup** / **System → Checks** to add the anchors automatically (for Podman CNI, Podman `netavark`'s three anchors, and AppJail), or place them in `/etc/pf.conf` above filter rules (replacing `$ext_if` with your uplink interface) and reload with `pfctl -f /etc/pf.conf`:
   ```pf
   rdr-anchor "cni-rdr/*"
   nat-anchor "cni-rdr/*"
@@ -63,6 +63,16 @@ The **System** page and top **Conditions** banner continuously audit host readin
   table <cni-nat>
   nat on $ext_if inet from <cni-nat> to any -> ($ext_if)
   ```
+
+---
+
+### FreeBSD UFS Hosts (`driver = "zfs"` / `vfs` Storage Driver)
+
+- **Symptom**: On a FreeBSD host installed on UFS (no ZFS pool), Podman fails to start because FreeBSD's default `/usr/local/etc/containers/storage.conf` ships with `driver = "zfs"`.
+- **Remediation**: Setup and **System → Checks** detect the mismatch and offer a one-click switch to `driver = "vfs"`.
+
+!!! note "Storage overhead with `vfs`"
+    Podman's `vfs` storage driver copies full image layers rather than sharing ZFS snapshots. Disk usage is significantly higher than on ZFS, and interrupted image pulls can leave stranded layers in Podman's store that neither `podman system prune` nor fjord's **Cleanup** reclaims automatically, requiring manual removal. Use ZFS whenever available.
 
 ---
 
