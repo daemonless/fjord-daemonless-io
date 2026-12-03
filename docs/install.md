@@ -31,7 +31,7 @@ description: "Install and configure fjord on FreeBSD (Podman and AppJail) and Li
 
     ??? "Alternative FreeBSD methods (Release binary, Port, Source)"
 
-        **Release binary (`v0.4.5`):**
+        **Release binary (`v0.5.0`):**
 
         Every [GitHub release](https://github.com/daemonless/fjord/releases) publishes static FreeBSD `amd64` and `arm64` binaries plus `SHA256SUMS`:
 
@@ -77,7 +77,7 @@ description: "Install and configure fjord on FreeBSD (Podman and AppJail) and Li
     Each release ships native `.rpm` and `.deb` packages (`amd64` and `arm64`) that pull in `podman` and `podman-compose`, enable `podman.socket` and `fjordd.service`, install the `fjord` CLI symlink, and print the URL to open:
 
     ```sh
-    V=0.4.5 A=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+    V=0.5.0 A=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 
     # Fedora / RHEL-compatible
     sudo dnf install -y https://github.com/daemonless/fjord/releases/download/v$V/fjord-$V-linux-$A.rpm
@@ -154,11 +154,13 @@ service fjordd restart
 
 ## 4. Security &amp; Network Access
 
-!!! warning "`fjordd` Has Root Authority on Its Host"
-    Anyone signed in to `fjord` can mount host paths, join host networks, and open root shells inside containers and jails. Furthermore, `fjordd` speaks plain HTTP on `:3567` by default so credentials cross the wire unencrypted unless terminated by TLS.
+`fjordd` enforces root-only first-boot claiming (`setup-code`), bcrypt password hashing, SHA-256 hashed session tokens, exponential login backoff, `SameSite=Strict` cookies, and same-origin CSRF, DNS-rebinding, and WebSocket `Origin` checks out of the box.
 
-For production and remote deployments:
+!!! warning "`fjordd` Runs as Root &amp; Speaks Plain HTTP by Default"
+    Because signed-in administrators can mount host paths and open container shells, and `fjordd` speaks plain HTTP on `:3567` unless fronted by TLS, **never expose port `3567` directly to the public internet.**
 
-1. **Never expose port `3567` directly to the public internet.** Keep `:3567` on a trusted management LAN/VLAN or private WireGuard/Tailscale network.
-2. **Use HTTPS via a reverse proxy**: Pair `fjord` with the [Daemonless Reverse Proxy](networking.md#names-and-local-https) (or Caddy/Traefik) and set `FJORD_TRUSTED_PROXY` + `FJORD_ALLOWED_HOSTS` so traffic is encrypted and session cookies are marked `Secure`.
-3. **Or bind strictly to loopback** (`FJORD_LISTEN=127.0.0.1:3567`) and connect over an SSH tunnel (`ssh -L 3567:127.0.0.1:3567 admin@host`) or run commands locally via the [`fjord` CLI](cli.md).
+For LAN and remote setups, see **[Security &amp; Threat Model](security.md)** for copy-paste configurations:
+
+1. **HTTPS Reverse Proxy**: Pair `fjord` with the [Daemonless Reverse Proxy](networking.md#names-and-local-https), Caddy, or Traefik using `FJORD_LISTEN=127.0.0.1:3567`, `FJORD_TRUSTED_PROXY`, and `FJORD_ALLOWED_HOSTS`.
+2. **Loopback + Tunnel / Mesh**: Bind `FJORD_LISTEN=127.0.0.1:3567` (or a private Tailscale/WireGuard IP) and connect via `ssh -L 3567:127.0.0.1:3567 root@host` or the local [`fjord` CLI](cli.md).
+3. **External SSO Proxy**: Place Authelia, Authentik, or Pocket ID in front with `FJORD_AUTH=none` (which `fjordd` refuses unless restricted to loopback or `FJORD_TRUSTED_PROXY`).

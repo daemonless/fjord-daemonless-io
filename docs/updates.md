@@ -52,13 +52,25 @@ After pulling the new image (including pulling Makejail base images before recre
 
 ---
 
-## 4. Apply After Editing
+## 4. Automatic Updates &amp; ZFS Restore Points
+
+Automatic updates are **off by default** for new installs and can be enabled per stack or toggled in bulk from **Settings**:
+
+- **Pre-update snapshots**: Before running an automatic update on a ZFS-backed stack, `fjordd` saves a ZFS restore point of the stack's dataset.
+- **Automatic rollback**: If the updated stack fails its post-update health watch, `fjordd` rolls back both the image digest and dataset automatically and records a failure notice with a redacted log excerpt in **History**.
+- **Daily &amp; manual restore points**: Configure a daily restore-point schedule and retention window in **Settings** (with per-stack overrides), take ad-hoc snapshots via **Save restore point** on a stack's **History** tab, and mark critical snapshots **Keep forever** to exempt them from pruning.
+- **Safe restores with kept copies**: Restoring an earlier point offers **App only** (image digest only) or **App and data** (image plus ZFS dataset), with an option to preserve current running data as a kept copy before rolling back.
+- **Scope &amp; database consistency**: Restore points cover the stack's own ZFS dataset (`<appData>/<stack>`), leaving external Folder Sets (such as shared media libraries) untouched and listed clearly in the Restore dialog. Snapshots taken while a database container is running are **crash-consistent** (equivalent to power-loss recovery via database WAL/redo logs); stop the stack before clicking **Save restore point** when you want a quiescent offline snapshot.
+
+---
+
+## 5. Apply After Editing
 
 Editing `compose.yaml`, `appjail-director.yml`, or `.env` and clicking **Save** writes to disk without restarting anything. Clicking **Apply** recreates **only** the services whose configuration changed, resolves YAML anchors safely, and runs the same stay-up health check.
 
 ---
 
-## 5. AppJail Parity
+## 6. AppJail Parity
 
 AppJail stacks have full update parity with Podman stacks:
 

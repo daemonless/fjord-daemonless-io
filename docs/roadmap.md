@@ -1,73 +1,102 @@
 ---
 title: "fjord Roadmap"
-description: "What comes after fjord 0.4.3: a ZFS dataset per app in 0.4.4, then jobs, history, notifications, and auto-update with snapshots in 0.5.0, then scheduled snapshots, compose history, and 1.0."
+description: "What shipped in fjord 0.5.0 and what comes next: 0.5.1 CLI/TUI parity and schema validation, custom jails and self-HTTPS in 0.6, unattended updates and notifications in 0.6.1, jobs and portable export in 0.7/0.7.1, networks in 0.8, and 1.0."
 ---
 
 # Roadmap
 
-What is planned after **fjord 0.4.3** (shipped 2026-11-13), in the order it is likely to land. Nothing here is a promise. Issues and pull requests on [daemonless/fjord](https://github.com/daemonless/fjord) move things up. Everything already shipped (Linux support, built-in sign-in, names and local HTTPS, the `fjord` CLI, **Update all** with SBOM diffs, and per-stack health recovery) is in the [changelog](https://github.com/daemonless/fjord/blob/main/CHANGELOG.md).
+What shipped in **fjord 0.5.0** and what is planned next, in the order it is likely to land. Nothing here is a promise. Issues and pull requests on [daemonless/fjord](https://github.com/daemonless/fjord) move things up. Full release notes live in the [changelog](https://github.com/daemonless/fjord/blob/main/CHANGELOG.md).
 
 ---
 
-## Recently shipped in 0.4.3
+## Shipped
 
-**Update all** with a pre-flight SBOM package diff, the [`fjord` CLI](cli.md), typed settings and capability prompts in the install wizard, stack parts in the App Store, background health checks with per-stack recovery policies, a persistent Conditions banner for host and engine issues, and `cni-epair` v1.2.1. Grab it from the [v0.4.3 release](https://github.com/daemonless/fjord/releases/tag/v0.4.3).
+### 0.5.0
 
-## 0.4.4: a dataset per app
+- **Per-app ZFS datasets &amp; migration**: New installs on ZFS get their own child dataset (`zroot/containers/<stack>`); existing plain-folder apps migrate one at a time or in bulk from **Settings → Storage**.
+- **ZFS restore points &amp; kept copies**: Pre-update snapshots, manual snapshots with notes, **Keep forever** toggles, scheduled daily restore points with age retention, one-click restore (**App only** or **App and data**), and kept-data detection on reinstall.
+- **Automatic updates with snapshot rollback**: Opt-in per stack or in bulk, with update levels (*Notify* through *Rebuilds*, *Patch*, *Minor*, and *All*) in a configurable maintenance window, taking a pre-update ZFS restore point and rolling back automatically if the health watch fails.
+- **Action history &amp; tabbed System page**: Per-stack **History** tab and global **System → History** with bounded, secret-redacted failure log excerpts, counted unattended failure notices, unified **Jobs** banner for bulk runs, and instant-loading **Checks / Cleanup / History** tabs.
+- **Safe network editing &amp; FreeBSD `netavark` switching**: In-place safe edits on CNI conflists, idle full edits on CNI and `netavark`, pinned-IP validation, expandable attached-apps lists, boot DHCP retries, and two-way FreeBSD `netavark` switching from **System**.
+- **FreeBSD UFS `vfs` fix, preferences &amp; secrets**: One-click `vfs` driver setup on UFS hosts, `format: base64` secret generation, date/time format and IANA timezone preferences, Open-first stack headers, and updated French translations.
 
-When the App data location is on ZFS, a new install gets a dataset of its own (`zroot/containers/radarr`), not a plain folder inside a shared one. It comes before auto-update because auto-update's snapshots need it: a snapshot then covers one app, and restoring is a rollback rather than a copy. On a host or location that is not ZFS (Linux, UFS), app data stays in plain folders. Stacks you already have are left as they are until 0.5.0 can move them.
+Earlier releases (`0.3.x` and `0.4.x` covering Linux support, built-in sign-in, HTTPS names, the `fjord` CLI, **Update all** with SBOM diffs, and AppJail parity) are in the [changelog](https://github.com/daemonless/fjord/blob/main/CHANGELOG.md).
 
-## 0.5.0: safe to leave alone, keeps itself up to date
+## 0.5.1: CLI/TUI parity, validation &amp; polish
 
-### Jobs, Cancel and History
-- **Every action is a job** that fjord runs itself: install, update, start, stop, delete, prune. An Activity tray lists what is running, queued and recently done. A second action on a busy stack waits its turn instead of being refused.
-- **Cancel** stops a running pull or health watch. A cancel in the middle of a recreate leaves the old container running, never none.
-- **History per stack**: every start, update, rollback and automatic run, with what triggered it and how it ended, plus what happened while you were away (stops, crashes and why, health changes). Roll back or restore data from any entry.
+- **Interactive `fjord install <app>` configurator**: Single-screen 3-level terminal form matching the web install wizard (up front, expandable **Options**, expandable **Advanced**, live plan updates, and capability approval) when run in an interactive TTY.
+- **Agent &amp; script `--plan` parity**: Non-TTY or `-y` / `--yes` runs never prompt, fail fast with exact required flags, and support `fjord install <app> --plan [--json]` plus full install flag parity (`--path`, `--service-net`, `--restart`, `--auto-update`, `--fresh-data`, `--allow-capabilities`).
+- **New CLI subcommands &amp; schema validator**: `fjord history` for host-wide or per-stack History and failure excerpts, `fjord checks` for **System → Checks** and one-click fixes, `fjord snapshot` for managing ZFS restore points, and `fjord validate <file>` for offline JSON Schema validation of `x-fjord` manifests and catalogs.
+- **Packaging &amp; performance polish**: Clean FreeBSD `rcorder` boot ordering on single-engine hosts (Podman without AppJail or vice versa), inline Linux `netavark-dhcp-proxy` guidance when configuring LAN networks, batched AppJail status checks, and lighter read-only interface lookups.
 
-### Notifications and the catalog
-- **Notifications** to ntfy, Gotify, Discord, email or a webhook, per event, and an optional heartbeat URL for an outside monitor.
-- **New in the catalog**: a badge and a row for apps added recently, and a catalog's news as one line on the App Store.
-- **App notices**: an app can say "this update needs you to do something", and Update waits until you confirm.
-- **App changes, reviewed**: when an app's compose changes in the catalog, an installed stack lists the changes in words and applies them on top of your own edits.
+## 0.6: Jails you build yourself, self-HTTPS &amp; step-up safety
 
-### Auto-update and data safety
-- **Move an existing stack onto its own dataset**, as a job with progress: stop, copy, check, switch, start. The old folder is removed only once the app runs.
-- **A snapshot before every update**, the last three kept, and **Restore data** in one click: stop, roll the dataset back, roll the image back, start.
-- **Keep up to date** per stack, from *Notify* through *Rebuilds*, *Patch* and *Minor* to *All*, in a maintenance window, one stack at a time, with a health watch and automatic rollback. A **Schedules** page says what runs when, and offers Run now.
-- **Dependencies between stacks**: `x-fjord: depends_on`, started first, warned about on stop and delete, and used for boot order.
+- **Jails &amp; containers you build yourself**: Write or generate a `Containerfile` (Podman via Compose `build:`) or `Makejail` (AppJail) for apps not in any catalog. A guided **Build a jail / container** form defaults on FreeBSD to `base-rcd` (`rcd(8)` supervising either FreeBSD port `rc.d` services or `.ucl` units, with `base-exec` and Linux starters alongside it), keeps `/config` in its own ZFS dataset, diffs installed packages across rebuilds, watches health for 30 seconds, and rolls back `:previous` images and ZFS restore points on failure.
+- **One-click HTTPS for fjord &amp; step-up confirmation**: Publish `https://fjord.<domain>` through a linked reverse proxy from **Settings** (verifying HTTPS reachability before offering proxy-only HTTP access, while keeping TLS out of `fjordd`), require password re-confirmation before opening an in-browser shell, adding new host mounts, or building custom recipes, and log shell sessions in **History**.
 
-### The host
-- **Clean up leftovers**: jails, network interfaces and address reservations that nothing uses any more. One click removes what fjord can prove it made.
-- **Networks come back after a reboot** before the stacks that need them.
-- **Private means private**: stacks on different private networks cannot reach each other.
-- **Better IPv6**: pinned addresses, Open links and published ports over v6, SLAAC on LAN networks.
-- **Ctrl+K**: jump to any stack, app or page.
+## 0.6.1: Unattended &amp; informed
 
-## 0.6.0: snapshots and compose history
+- **fjord updates itself**: Nightly self-updates in the same maintenance window after stacks, respecting OS package-manager ownership (`pkg`, `apt`, `dnf`), keeping `fjordd.prev`, backing up state on version changes, checking health after restart, and rolling back automatically on a failed start.
+- **Notifications &amp; heartbeat**: Optional Apprise-style URLs (`ntfy://`, `gotify://`, `discord://`, `mailto://`, `json://`) with **Send test** (refusing loopback and cloud-metadata targets and muting alerts during active updates), plus an optional heartbeat URL.
+- **App notices, catalog updates &amp; screenshots**: Actionable upgrade notices (`x-daemonless.notices`) that pause auto-update until confirmed, a **New** badge for recent catalog entries, catalog news lines, optional app screenshots in store previews, and a "new major is out" note in the Update panel.
+- **Recipe changes, reviewed**: 3-way merge of catalog compose changes onto local edits, applied silently when clean and surfaced for review on conflict.
+- **Disk usage, quotas &amp; App data migration**: Per-app disk usage and optional ZFS `refquota` limits on stack pages, low-disk-space pre-flight warnings before pulls or snapshots, and a guided flow to move an `App data` root off `/` onto a dedicated ZFS dataset.
 
-- **Scheduled snapshots** with retention, and what changed between two snapshots.
-- **Per-app usage, quota and `zfs send`** on the datasets from 0.4.4.
-- **Compose history**: every successful deploy keeps its compose, `.env` and image digests; compare two, redeploy one.
+## 0.7: Jobs, safe Cancel &amp; crash recovery
 
-## 1.0
+- **Unified job queue &amp; safe Cancel**: Delete, install, update, apply, start/stop, migrations, and prune run through serialized per-stack queues so actions on a busy stack wait instead of returning busy errors. An **Activity** tray shows running and queued jobs; **Cancel** aborts pulls or health watches cleanly without ever interrupting a container swap mid-recreate.
+- **Crash recovery**: In-flight stack changes record a write-ahead journal on disk so `fjordd` reconciles interrupted updates or migrations automatically on boot and records them in **History**.
+- **Clean up leftovers**: Find and remove unused buildah containers, orphaned AppJail jails, unclaimed epairs/bridges, stale CNI reservations, and deleted-stack PF anchors.
 
-- **Compose checks with fixes**: on Save and before a start, mistakes fjord knows about (an address in use on the LAN, a .NET app without `allow.mlock`, `:latest` with auto-update) are said, with a one-click fix where the fix is certain.
-- **Release notes in Version…**, from the image's source repository.
-- **Logs** from every service of a stack in time order.
-- **Docs** for people setting fjord up for the first time: install, networks, updates, AppJail.
-- The UI tests run on every pull request.
+## 0.7.1: Compose history, pre-Apply diff &amp; Portable Export
+
+- **Pre-`Apply` diff &amp; Compose history**: Preview the `compose.yaml` and `.env` diff plus which containers will restart before `Apply` runs, and keep every successful deploy's configuration and image digests in **History** to diff or redeploy later.
+- **Portable stack backup (`fjord export` / `fjord import`)**: Bundle a stack's configuration, `.env`, state, and App Data (excluding external Folder Sets) into a portable archive for off-host backups and moving stacks to a new host.
+
+## 0.8: Networks, resource limits, startup order &amp; navigation
+
+- **Starts after (`depends_on`)**: Stack startup ordering in Settings with topological boot order, stagger, stop/delete warnings, and cycle checks.
+- **Private network isolation &amp; dual-homed routing**: Enforce cross-stack isolation between private networks on both CNI and `netavark`, and preserve LAN default-route priority when a service attaches to both a LAN network and a private stack network.
+- **Per-service memory &amp; CPU limits**: Optional RAM and CPU caps in **Resources**, compiling down to Compose `mem_limit` / `cpus` on Podman and `rctl` rules on AppJail (when `kern.racct.enable=1` is enabled on the host).
+- **Better IPv6**: Pinned IPv6 addresses in the install wizard and TUI, preserving v6 on Adopt, Open links and published ports over IPv6, v6-only stacks, private-network IPv6 ranges, and SLAAC / wire probes.
+- **`Ctrl+K` command palette**: Jump to any stack, app, or page and trigger Update, Logs, or Shell from the keyboard.
+
+## 1.0: Production maturity &amp; conformance
+
+- **Simplicity walk (desktop &amp; mobile)**: Review every page and mobile viewport against fjord's "simple first" rules, verified with an outside home-user walkthrough before tagging.
+- **Auth ceiling completed**: Passkeys (WebAuthn) and `Remote-User` SSO trust behind a configured reverse proxy, completing single-administrator authentication hardening.
+- **Full Compose &amp; engine validation (`fjord validate` + fixes)**: Expand `fjord validate` and UI Save/Start checks with live-host and engine capability rules (LAN address in use, .NET without `allow.mlock`, host network on AppJail, `:latest` with auto-update, subnet mismatches), offering one-click fixes where certain.
+- **Release notes &amp; merged logs**: Upstream release notes in **Version…** and multi-service logs merged in time order with "since" presets.
+- **Docs &amp; automated compatibility CI**: Complete setup, security, networking, AppJail, and Bastille/iocage migration guides, backed by automated UI, upgrade-path, crash-recovery, and disaster-recovery test suites.
+
+### 1.0 Release Criteria
+
+| Area | Definition of Done |
+| :--- | :--- |
+| **Installation &amp; Boot** | Clean install and reboot verified on FreeBSD (Podman + AppJail, Podman-only, ZFS &amp; UFS) and Linux (Fedora `.rpm`, Debian `.deb`). |
+| **Upgrades &amp; State** | Sequential upgrades preserve running stacks, migrate `state.json` and `settings.json` automatically, and keep pre-upgrade state backups. |
+| **Updates &amp; Recovery** | Failed updates and mid-recreate daemon restarts recover cleanly on boot, leaving the prior known-good container running. |
+| **Storage &amp; Backups** | ZFS restore points roll back image and data atomically, and `fjord export` → `fjord import` restores a stateful stack onto a fresh host. |
+| **Networking** | Bridge, host, LAN (DHCP, pool, static), private network isolation, dual-homed routes, and IPv6 pass end-to-end reachability checks. |
+| **Security** | Threat model documented; self-HTTPS, step-up shell/mount confirmation, Passkeys, trusted-proxy SSO, and archive path confinement verified. |
+| **Specification** | Public JSON Schemas, per-engine capability matrix, and `fjord validate` conformance CLI published and verified against the catalog. |
 
 ## After 1.0
 
-- **Cluster and migration**: several fjord hosts in one UI; a stack moves between them with its data (snapshot, `zfs send`, final increment, recreate on the target), or keeps a warm standby on a peer.
-- Shared services, templates ("New stack from…"), extensions, persistent shells, signature checks on images.
+- **Cluster &amp; migration**: Several fjord hosts in one UI; move a stack with its data (`zfs send` incremental cutover) or maintain a warm standby on a peer.
+- **Read-only viewers &amp; API tokens**: Optional read-only `viewer` accounts and scoped HTTP API tokens for remote CLI and CI automation.
+- **Custom-jail drift guard &amp; catalog export**: Detect ad-hoc edits outside `/config` (`podman diff`) and export custom recipes into shareable catalog repositories.
+- Shared services, templates ("New stack from…"), extensions, persistent shells, and cosign image signature verification.
 
 ## Ideas, not scheduled
 
-- **Jails you build yourself**: a recipe (`Containerfile` or `Makejail`) that fjord builds, updates and rolls back like any other stack.
-- **VPN networks**: a WireGuard network a stack can join, with no way out if the tunnel drops.
-- **Kubernetes** as a third engine next to podman and AppJail: a single FreeBSD node where a stack is a pod. It waits on the node pieces being FreeBSD packages.
+- **VPN networks**: A WireGuard network a stack can join, with a kill switch if the tunnel drops.
+- **Kubernetes** as a third engine next to Podman and AppJail: a single FreeBSD node where a stack is a pod, once the node packages land in FreeBSD ports.
+- **Btrfs snapshots**: Per-app subvolumes and CoW restore points on Linux hosts running Btrfs.
 
 ## Not planned
 
-- TLS in `fjordd`. A reverse proxy in front of it does that better.
+- **TLS inside `fjordd`**: A reverse proxy in front of it does that better (`0.6` makes pairing one click).
+- **Host monitoring dashboards &amp; multi-tab sprawl**: No CPU/RAM/network gauges on the home screen, no 11-tab stack pages, no Prometheus/Loki exporters, and no header notification-bell badge spam.
+- **Multiple ZFS child datasets per stack**: One dataset per stack guarantees atomic single-snapshot rollback across config and database; external media stays in Folder Sets.
+- **Enterprise RBAC matrices or pet-jail management**: `fjord` manages declarative Compose and AppJail stacks for single-admin servers, leaving imperative `bastille`/`iocage` rootfs trees and VM fleets to tools built for them.
