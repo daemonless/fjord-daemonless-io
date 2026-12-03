@@ -16,6 +16,7 @@ extra_css = [
 
 extra_javascript = [
   "javascripts/demo-video.js",
+  "javascripts/repo-downloads.js",
 ]
 
 nav = [
