@@ -27,7 +27,7 @@ hide:
       <span class="window-dot green"></span>
       <span class="window-title">fjord</span>
     </div>
-    <div class="fj-demo" role="img" aria-label="fjord: installing Radarr from the App Store, then updating Zensical with its package diff">
+    <div class="fj-demo" role="img" aria-label="fjord: installing Radarr from the App Store, saving a ZFS restore point on Vikunja, and updating Zensical with its package diff">
       <video class="fj-demo-dark" muted loop playsinline preload="metadata" poster="img/demo/fjord-demo-dark.jpg">
         <source src="img/demo/fjord-demo-dark.webm" type="video/webm">
         <source src="img/demo/fjord-demo-dark.mp4" type="video/mp4">
