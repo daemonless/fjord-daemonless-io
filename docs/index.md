@@ -16,6 +16,7 @@ hide:
     <p class="hero-tagline">Install 140+ native FreeBSD apps (Podman &amp; AppJail) and 180+ Linux apps with per-app ZFS datasets, restore points, SBOM package diffs, and real LAN addresses.</p>
     <div class="hero-buttons">
       <a href="install/" class="md-button md-button--primary">Get Started</a>
+      <a href="demo/" target="_blank" rel="noopener" class="md-button">Try Live Demo</a>
       <a href="https://daemonless.io/images/" class="md-button">Browse 140+ FreeBSD Apps</a>
       <a href="#video-walkthrough" class="md-button">6-Min Walkthrough</a>
     </div>
@@ -26,6 +27,10 @@ hide:
       <span class="window-dot yellow"></span>
       <span class="window-dot green"></span>
       <span class="window-title">fjord</span>
+      <a href="demo/" target="_blank" rel="noopener" class="window-badge">
+        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        Open Live Demo
+      </a>
     </div>
     <div class="fj-demo" role="img" aria-label="fjord: installing Radarr from the App Store, saving a ZFS restore point on Vikunja, and updating Zensical with its package diff">
       <video class="fj-demo-dark" muted loop playsinline preload="metadata" poster="img/demo/fjord-demo-dark.jpg">
@@ -583,6 +588,7 @@ On the AppJail engine the same happens for a jail: its image, virtual network an
 
 <div class="fj-section fj-cta">
   <a href="install/" class="md-button md-button--primary">Install fjord</a>
+  <a href="demo/" target="_blank" rel="noopener" class="md-button">Try Live Demo</a>
   <a href="concepts/#7-how-fjord-compares" class="md-button">How fjord Compares</a>
   <a href="security/" class="md-button">Security Model</a>
   <a href="roadmap/" class="md-button">Roadmap</a>

@@ -19,11 +19,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: daemonless/fjord
+          path: _fjord
+          submodules: true
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: _fjord/go.mod
+          cache-dependency-path: _fjord/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: _fjord/ui/package-lock.json
       - run: pip install -r requirements.txt
       - run: make build
+      - run: FJORD_SRC=_fjord make build-demo
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site/
