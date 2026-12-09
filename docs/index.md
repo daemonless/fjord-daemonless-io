@@ -89,9 +89,9 @@ hide:
       <div class="showcase-feature-card">
         <h4>
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          Bring Your Own Catalog
+          Community &amp; Private Catalogs
         </h4>
-        <p>Add any static HTTPS catalog URL in Settings to mix private homelab or organization recipes into the store.</p>
+        <p>Attach community catalogs like <a href="https://github.com/AppJail-makejails/central/blob/main/fjord.md">AppJail Makejails</a> or any private HTTPS catalog URL in Settings to mix recipes into the store.</p>
       </div>
     </div>
 
@@ -565,7 +565,7 @@ On the AppJail engine the same happens for a jail: its image, virtual network an
 
     ---
 
-    **Want deep CLI jail automation and orchestration?** AppJail is the powerhouse FreeBSD-native jail framework and first-class engine backend in fjord.
+    **Want deep CLI jail automation and orchestration?** AppJail is the powerhouse FreeBSD-native jail framework, a first-class engine backend in fjord, and publishes the [AppJail Makejails](https://github.com/AppJail-makejails/central/blob/main/fjord.md) catalog (`https://appjail-makejails.github.io/central/v1/AppJail`).
 
     [:octicons-arrow-right-24: appjail.readthedocs.io](https://appjail.readthedocs.io)
 

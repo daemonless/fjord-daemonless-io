@@ -112,6 +112,6 @@ Clicking **Save** writes to disk without disrupting running containers; clicking
 - **Storage**: Configure default **App Data** roots (ZFS datasets or host directories), move plain-folder apps onto per-app ZFS datasets, and manage reusable **Folder Sets** (`Media`, `Downloads`, `Photos`, `Backups`).
 - **Updates &amp; Restore Points**: Toggle automatic updates globally or per stack, and configure the daily ZFS restore-point schedule and age-based retention policy.
 - **Plugins &amp; Names**: Choose the default engine (`podman` or `appjail`) and pair or link a [names provider](networking.md#names-and-local-https) (such as `daemonless/reverse-proxy`).
-- **Catalogs**: Manage HTTPS catalog sources (or local LAN catalogs) and trigger manual refreshes.
+- **Catalogs**: Manage HTTPS catalog sources (such as FreeBSD's [AppJail Makejails](https://github.com/AppJail-makejails/central/blob/main/fjord.md) catalog at `https://appjail-makejails.github.io/central/v1/AppJail` or private LAN catalogs) and trigger manual refreshes.
 - **Display**: Choose date format (ISO 8601 or regional formats), time format (24-hour, 12-hour, or ISO 8601), and host timezone override with a searchable IANA picker (used for schedules, formatted timestamps, and `TZ` seeding).
 - **Account**: View active 30-day browser sessions, sign out remote devices, and update your user name or password.
