@@ -65,6 +65,35 @@
             }
           }
         },
+        "requires": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "hardware": {
+          "type": "object",
+          "properties": {
+            "gpu": {
+              "type": "object",
+              "properties": {
+                "mode": { "type": "string", "enum": ["optional", "required"] },
+                "api": {
+                  "type": "array",
+                  "items": { "type": "string", "enum": ["vaapi", "opencl", "openvino", "vulkan", "cuda"] }
+                },
+                "reason": { "type": "string" },
+                "env": {
+                  "type": "object",
+                  "additionalProperties": { "type": "string" }
+                },
+                "hint": { "type": "string" },
+                "services": {
+                  "type": "array",
+                  "items": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
         "variables": {
           "type": "array",
           "items": {

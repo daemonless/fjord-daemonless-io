@@ -17,11 +17,12 @@ description: "FreeBSD Jail Orchestration Runtime Descriptor: a vendor-neutral st
 
 The FJORD specification defines an open, vendor-neutral standard for packaging, distributing, and installing OCI container applications on FreeBSD and Linux. The objective is to deliver a frictionless, "one-click" app store experience while preserving 100% upstream compatibility with standard OCI images and the Compose specification.
 
-Standard container tooling is inherently Linux-centric. FJORD extends standard Compose files with FreeBSD jail parameters, AppJail bundles, per-service stack networking, typed install variables, and install-time choices, with declarative ZFS dataset properties and devfs rulesets proposed in [§2.9](#29-host-proposed), without breaking upstream compatibility.
+Standard container tooling is inherently Linux-centric. FJORD extends standard Compose files with FreeBSD jail parameters, AppJail bundles, per-service stack networking, typed install variables, and install-time choices, with declarative ZFS dataset properties ([§2.9](#29-host-proposed)) and portable hardware passthrough hints ([§2.12](#212-hardware-hardware-passthrough-hints-proposed)) proposed, without breaking upstream compatibility.
 
 ### 1.1 Problem Statement: Horizontal Standard vs. Vertical Appliance
 
 Installing self-hosted OCI applications on FreeBSD historically required manual, host-level provisioning:
+
 - Creating tuned ZFS datasets (recordsize, compression).
 - Configuring devfs hardware passthrough rules (e.g. `/dev/drm/*` for GPU acceleration).
 - Setting up VNET network bridges and Packet Filter (PF) redirection anchors.
@@ -81,9 +82,11 @@ What fjord 0.5 and the daemonless catalog implement today, and what this draft s
 | [`provides.names`](#27-providesnames-names-and-https) | `port`, `key`, `setup_token`, `client_url`, `client_id`, `client_name` on a reverse-proxy stack that gives other apps names and HTTPS | - |
 | [`appjail`](#210-appjail-the-appjail-bundle) | the AppJail bundle (`director`, `makejail`, `template_conf`, `env_defaults`, `extras`), run as-is by `appjail-director`; each choice option carries its AppJail form | - |
 | [Jail annotations](#28-freebsd-jail-annotations) | `org.freebsd.jail.*` in a service's `annotations:` | - |
-| [`host`](#29-host-proposed) | - | `vnet_required`, `vnet_bridge`, `devfs_rules`, `min_freebsd_version` |
-| [Catalog](#3-catalog-distribution) | per catalog `catalog.json` (with `os` and stack `parts`), `manifests/<id>.yaml`, `icons/`, plus `sources.json` published by the catalog builder; several catalogs merged in one store by base URL, filtered by what the host OS can run | `catalog_version`, per-app `updated` |
-| [Install](#41-install) | manifest → choices → app data location → generated secrets → pre-flight (ports, addresses, the tag's architecture), refused before anything is written → app data folders / ZFS datasets → networks → `.env` → engine → stay-up check and optional name | `min_freebsd_version` and VNET checks, `zfs_properties` tuning, devfs rules |
+| [`host`](#29-host-proposed) | - | `vnet_required`, `vnet_bridge`, `min_freebsd_version` (`devfs_rules` superseded by [`hardware`](#212-hardware-hardware-passthrough-hints-proposed)) |
+| [`requires`](#211-requires-host-capabilities) | `x-fjord.requires` and catalog `requires` passthrough in `fjord-catalog` (`linuxulator`, etc.) | client pre-flight gating and `gpu` / `gpu-cuda` tokens |
+| [`hardware`](#212-hardware-hardware-passthrough-hints-proposed) | - | `hardware.gpu` (`mode`, `api`, `reason`, `env`, `hint`, `services`); extensible to `audio`, `serial` |
+| [Catalog](#3-catalog-distribution) | per catalog `catalog.json` (with `os`, `requires`, and stack `parts`), `manifests/<id>.yaml`, `icons/`, plus `sources.json` published by the catalog builder; several catalogs merged in one store by base URL, filtered by what the host OS can run | `catalog_version`, per-app `updated`, `hardware` summary |
+| [Install](#41-install) | manifest → choices → app data location → generated secrets → pre-flight (ports, addresses, the tag's architecture), refused before anything is written → app data folders / ZFS datasets → networks → `.env` → engine → stay-up check and optional name | `requires` and `min_freebsd_version` checks, `zfs_properties` tuning, per-container `hardware` passthrough |
 | [Teardown](#42-teardown) | stop and remove; app data kept unless the user asks to delete it; deleting with data destroys the app's dataset and the snapshots fjord took for it (including on a shared dataset); a private network goes with its stack | - |
 | [Update](#43-update) | per service or across behind stacks (**Update all**): version change + SBOM package diff; pre-update ZFS snapshot; recreate + 30 s health watch; **Roll back** restores the image and offers data restore; **Keep up to date** applies rebuilds and minor versions in a nightly window after a 24 h soak and undoes failed runs | a prompt for variables a new manifest adds |
 | [History](#44-history) | durable record per stack of what happened (install, update, roll back, restore, start, stop, delete) and who triggered it (a person or automatic), with secret-redacted failure log excerpts | - |
@@ -485,7 +488,7 @@ Not implemented by any client yet. Proposed host preparation before install:
 | :--- | :--- | :--- |
 | `vnet_required` | boolean | The service must run in its own VNET jail. |
 | `vnet_bridge` | string | A variable reference (`${NETWORK_IFACE}`) naming the host bridge, with a `network_interface` variable to pick it. |
-| `devfs_rules` | list | devfs rules for hardware passthrough (`add path 'drm/*' unhide` for a GPU). |
+| `devfs_rules` | list | *(Superseded by [`hardware`](#212-hardware-hardware-passthrough-hints-proposed).)* Raw host devfs rules are not portable across engines or OSes. |
 | `min_freebsd_version` | string | The oldest FreeBSD release the app runs on (`"15.0"`). |
 
 With them, two proposed additions to [`variables`](#22-variables-install-prompts): a `network_interface` type (pick a host interface or bridge), and `zfs_properties` on a `zfs_dataset` (`recordsize`, `compression`) for tuning per-app ZFS datasets.
@@ -505,6 +508,67 @@ The same app for [AppJail](https://appjail.readthedocs.io/), rendered by the cat
 | `extras` | under their own names | Further files, such as a sidecar's own template. |
 
 A manifest without `appjail` cannot be installed on AppJail. A client that does not run AppJail ignores the block.
+
+---
+
+### 2.11 `requires` (Host Capabilities)
+
+Top-level `x-fjord.requires` declares host capabilities that MUST be present before an app can be installed. The catalog builder copies the deduplicated list into both `x-fjord.requires` and the app's `catalog.json` entry so clients can filter or gate apps before fetching a manifest:
+
+```yaml
+x-fjord:
+  requires:
+    - linuxulator
+```
+
+| Token | Meaning |
+| :--- | :--- |
+| `linuxulator` | Host supports running Linux ABI binaries/containers on FreeBSD (Linux compatibility layer). |
+| `gpu` | Host has a usable GPU passthrough lane for the app. |
+| `gpu-cuda` | Host provides NVIDIA CUDA passthrough (`/dev/nvidia*` and matching CUDA userland / CDI). |
+
+Clients that do not recognize or cannot satisfy a listed `requires` token MUST treat the app as unavailable (or refuse install in pre-flight) rather than installing an app that cannot run.
+
+**Compatibility rule for required hardware**: when an app declares [`hardware.gpu.mode: required`](#212-hardware-hardware-passthrough-hints-proposed), it MUST also list the matching token in `requires` (`gpu` or `gpu-cuda`). Older catalog readers that ignore `hardware` still enforce `requires` and avoid installing an app that cannot work.
+
+---
+
+### 2.12 `hardware` (Hardware Passthrough Hints, Proposed)
+
+OS- and engine-agnostic declaration of optional or required host hardware access, starting with `gpu` and structured so future `audio` (USB/OSS) or `serial` (Zigbee/Z-Wave dongles) hints fit the same block.
+
+**Keep device paths out of `compose.yaml`**: catalog manifests MUST NOT hardcode host `devices:` entries in `compose.yaml` or edit global `/etc/devfs.rules`. Hardcoded device paths break portability across FreeBSD and Linux, and strict catalog consumers (such as FreeCORE) reject manifests that declare raw `devices:`. Instead, the manifest declares intent in `x-fjord.hardware` and each client translates it at install/start time for its own engine.
+
+```yaml
+x-fjord:
+  hardware:
+    gpu:
+      mode: optional          # "optional" (default) | "required"
+      api: [openvino, opencl] # subset of: vaapi, opencl, openvino, vulkan, cuda
+      reason: "Hardware-accelerated OpenVINO inference"
+      env:                    # optional env vars injected only when GPU is enabled
+        BIRDNET_OPENVINO_GPU: "true"
+      hint: "Or enable OpenVINO GPU in BirdNET-Go under Settings -> BirdNET Model."
+      services: [birdnet-go]  # optional; defaults to the primary/sole service
+```
+
+| Field | Required | Description |
+| :--- | :--- | :--- |
+| `mode` | No | `optional` (default) or `required`. Optional apps install and run on CPU when no matching GPU is present (or when the GPU is passed through to a VM). Required apps MUST also declare a matching [`requires`](#211-requires-host-capabilities) token. |
+| `api` | No | List of GPU APIs the app can use: `vaapi`, `opencl`, `openvino`, `vulkan`, `cuda`. Tells the client what kind of access to provision (DRM render nodes vs `/dev/nvidia*` + CUDA userland) and lets hosts match against what they support. |
+| `reason` | No | Short human-readable explanation shown beside the install/settings GPU toggle. |
+| `env` | No | Map of environment variables injected into `.env` only when GPU passthrough is enabled, and removed cleanly when toggled off. |
+| `hint` | No | Short UI note for apps whose GPU setting lives in their own web UI or database rather than an environment variable (for example Jellyfin VA-API). |
+| `services` | No | In a multi-service `stack`, the compose service names that receive GPU access. When omitted, applies to the primary/sole service. |
+
+#### Host translation rules
+
+Clients implementing `hardware.gpu` SHOULD follow four host safety rules:
+
+1. **Per-container isolation only (never edit `/etc/devfs.rules`)**: On FreeBSD, translate `hardware.gpu` to per-container `devices:` in Podman/`ocijail` (which already mounts an isolated devfs per container) or per-jail dynamic `DEVICE` / `appjail devfs` rules in AppJail. Never mutate global `/etc/devfs.rules`.
+2. **Render nodes and least-privilege GIDs**: For DRM-based APIs (`vaapi`, `opencl`, `openvino`, `vulkan`), expose render nodes only (`/dev/dri/renderD*`, plus the backing `/dev/drm/<N>` node on FreeBSD because `/dev/dri/renderD*` is a symlink to `../drm/<N>`), never `card0`. Keep `0660` permissions with the host `video`/`render` GID (GID `44` on FreeBSD) via `group_add` / `VIDEO_GID` rather than `0666`. For `cuda`, use the host's NVIDIA/CDI plumbing.
+3. **Never auto-install kernel drivers**: Clients MUST NOT automatically install kernel modules (such as `drm-*-kmod` or firmware packages). Detect whether the host GPU is ready and leave driver installation to the administrator.
+4. **Declarative and reversible**: Resolve host device nodes at start time so moving a stack or passing a host GPU through to a VM degrades cleanly to CPU for `optional` apps, and toggling GPU off removes every injected device rule and `hardware.gpu.env` variable.
 
 ---
 
@@ -586,7 +650,7 @@ Clients are configured with each catalog's base URL (for example `https://catalo
 | `icon` | The catalog's own icon, relative. |
 | `os` | The target operating systems for entries in this catalog in OCI spelling (`["freebsd"]`, `["linux"]`), unless an entry sets its own `os`. A client hides entries whose OS cannot run on the host. |
 | `generated` | When it was built (RFC 3339, UTC). |
-| `apps` | One entry per installable app: the manifest's `info`, plus `image` (without a tag), `manifest_url`, `architectures` (in Go/OCI spelling: `amd64`, `arm64`), `variants` (with each `image`, `version` and optional `aliases`; `[]` for stacks that span multiple images), optional `os`, and for `class: stack` entries, `parts` (`[{id, name, image}]`, untagged) listing the sibling `class: part` component images the stack runs. |
+| `apps` | One entry per installable app: the manifest's `info`, plus `image` (without a tag), `manifest_url`, `architectures` (in Go/OCI spelling: `amd64`, `arm64`), `variants` (with each `image`, `version` and optional `aliases`; `[]` for stacks that span multiple images), optional `os`, optional `requires` (host capability tokens), optional `hardware` summary (`gpu.mode`, `gpu.api`, `gpu.reason`), and for `class: stack` entries, `parts` (`[{id, name, image}]`, untagged) listing the sibling `class: part` component images the stack runs. |
 
 Two additional catalog fields are proposed but not implemented yet: top-level `catalog_version` (a release version of the catalog's content, separate from the wire format's `fjord_version`) and per-app `updated` (RFC 3339 timestamp of when that app's entry last changed).
 
@@ -602,7 +666,7 @@ A client SHOULD refresh a catalog on its own, on a schedule (fjord: every 6 hour
 2. **Choices**: apply the picked answer to each [choice](#25-choices-questions-at-install): add and drop services, set variables, collect the asks.
 3. **App data**: pick the app data location. Relative `zfs_dataset` defaults resolve under it, in the stack's own folder; [path placeholders](#path-placeholders) expand.
 4. **Secrets**: reuse the secrets of kept app data; generate every required secret still empty ([rules](#secrets)).
-5. **Pre-flight**: refuse before changing anything if a port or address is taken, or an image's chosen tag has no build for the host's architecture (every service's, not only the main image's). Nothing is written until it passes.
+5. **Pre-flight**: refuse before changing anything if a declared [`requires`](#211-requires-host-capabilities) host capability is missing, a port or address is taken, or an image's chosen tag has no build for the host's architecture (every service's, not only the main image's). Nothing is written until it passes.
 6. **Folders &amp; datasets**: create the stack's ZFS child dataset when the App Data location is a ZFS dataset mountpoint (else a plain directory), create its `zfs_dataset` subfolders, and apply `host_permissions` safely without traversing symlinks.
 7. **Networks**: put each service where [`networking`](#24-networking-and-hostnames-stacks) says; set [`hostnames`](#24-networking-and-hostnames-stacks) variables to service names.
 8. **`.env`**: write every value beside the compose. The compose is not edited.
