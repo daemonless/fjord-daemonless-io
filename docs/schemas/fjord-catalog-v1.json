@@ -46,6 +46,26 @@
             "type": "array",
             "items": { "type": "string" }
           },
+          "requires": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "hardware": {
+            "type": "object",
+            "properties": {
+              "gpu": {
+                "type": "object",
+                "properties": {
+                  "mode": { "type": "string", "enum": ["optional", "required"] },
+                  "api": {
+                    "type": "array",
+                    "items": { "type": "string", "enum": ["vaapi", "opencl", "openvino", "vulkan", "cuda"] }
+                  },
+                  "reason": { "type": "string" }
+                }
+              }
+            }
+          },
           "parts": {
             "type": "array",
             "items": {
