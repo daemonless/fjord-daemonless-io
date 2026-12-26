@@ -27,6 +27,7 @@ nav = [
     { "CLI" = "cli.md" },
     { "Updates" = "updates.md" },
     { "Networking" = "networking.md" },
+    { "GPU acceleration" = "guides/gpu.md" },
     { "Architecture" = "concepts.md" },
     { "Troubleshooting" = "troubleshooting.md" },
     { "Roadmap" = "roadmap.md" },
