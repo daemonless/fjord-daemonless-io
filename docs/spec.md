@@ -17,7 +17,7 @@ description: "FreeBSD Jail Orchestration Runtime Descriptor: a vendor-neutral st
 
 The FJORD specification defines an open, vendor-neutral standard for packaging, distributing, and installing OCI container applications on FreeBSD and Linux. The objective is to deliver a frictionless, "one-click" app store experience while preserving 100% upstream compatibility with standard OCI images and the Compose specification.
 
-Standard container tooling is inherently Linux-centric. FJORD extends standard Compose files with FreeBSD jail parameters, AppJail bundles, per-service stack networking, typed install variables, and install-time choices, with declarative ZFS dataset properties ([§2.9](#29-host-proposed)) and portable hardware passthrough hints ([§2.12](#212-hardware-hardware-passthrough-hints-proposed)) proposed, without breaking upstream compatibility.
+Standard container tooling is inherently Linux-centric. FJORD extends standard Compose files with FreeBSD jail parameters, AppJail bundles, per-service stack networking, typed install variables, and install-time choices, with declarative ZFS dataset properties ([§2.9](#29-host-proposed)) and portable hardware passthrough hints ([§2.12](#212-hardware-hardware-passthrough-hints)) proposed, without breaking upstream compatibility.
 
 ### 1.1 Problem Statement: Horizontal Standard vs. Vertical Appliance
 
@@ -82,9 +82,9 @@ What fjord 0.5 and the daemonless catalog implement today, and what this draft s
 | [`provides.names`](#27-providesnames-names-and-https) | `port`, `key`, `setup_token`, `client_url`, `client_id`, `client_name` on a reverse-proxy stack that gives other apps names and HTTPS | - |
 | [`appjail`](#210-appjail-the-appjail-bundle) | the AppJail bundle (`director`, `makejail`, `template_conf`, `env_defaults`, `extras`), run as-is by `appjail-director`; each choice option carries its AppJail form | - |
 | [Jail annotations](#28-freebsd-jail-annotations) | `org.freebsd.jail.*` in a service's `annotations:` | - |
-| [`host`](#29-host-proposed) | - | `vnet_required`, `vnet_bridge`, `min_freebsd_version` (`devfs_rules` superseded by [`hardware`](#212-hardware-hardware-passthrough-hints-proposed)) |
+| [`host`](#29-host-proposed) | - | `vnet_required`, `vnet_bridge`, `min_freebsd_version` (`devfs_rules` superseded by [`hardware`](#212-hardware-hardware-passthrough-hints)) |
 | [`requires`](#211-requires-host-capabilities) | `x-fjord.requires` and catalog `requires` passthrough in `fjord-catalog` (`linuxulator`, etc.) | client pre-flight gating and `gpu` / `gpu-cuda` tokens |
-| [`hardware`](#212-hardware-hardware-passthrough-hints-proposed) | - | `hardware.gpu` (`mode`, `api`, `reason`, `env`, `hint`, `services`); extensible to `audio`, `serial` |
+| [`hardware`](#212-hardware-hardware-passthrough-hints) | `hardware.gpu` (`mode`, `api`, `vendors`, `reason`, `env`, `hint`, `services`) in fjord 0.6 and `fjord-catalog` | extensible to `audio`, `serial` |
 | [Catalog](#3-catalog-distribution) | per catalog `catalog.json` (with `os`, `requires`, `min_catalog_version`, and stack `parts`), `manifests/<id>.yaml`, `icons/`, plus `sources.json` published by the catalog builder; several catalogs merged in one store by base URL, filtered by host OS and `min_catalog_version` | `catalog_version`, per-app `updated`, `hardware` summary |
 | [Install](#41-install) | manifest → choices → app data location → generated secrets → pre-flight (ports, addresses, the tag's architecture), refused before anything is written → app data folders / ZFS datasets → networks → `.env` → engine → stay-up check and optional name | `requires` and `min_freebsd_version` checks, `zfs_properties` tuning, per-container `hardware` passthrough |
 | [Teardown](#42-teardown) | stop and remove; app data kept unless the user asks to delete it; deleting with data destroys the app's dataset and the snapshots fjord took for it (including on a shared dataset); a private network goes with its stack | - |
@@ -488,7 +488,7 @@ Not implemented by any client yet. Proposed host preparation before install:
 | :--- | :--- | :--- |
 | `vnet_required` | boolean | The service must run in its own VNET jail. |
 | `vnet_bridge` | string | A variable reference (`${NETWORK_IFACE}`) naming the host bridge, with a `network_interface` variable to pick it. |
-| `devfs_rules` | list | *(Superseded by [`hardware`](#212-hardware-hardware-passthrough-hints-proposed).)* Raw host devfs rules are not portable across engines or OSes. |
+| `devfs_rules` | list | *(Superseded by [`hardware`](#212-hardware-hardware-passthrough-hints).)* Raw host devfs rules are not portable across engines or OSes. |
 | `min_freebsd_version` | string | The oldest FreeBSD release the app runs on (`"15.0"`). |
 
 With them, two proposed additions to [`variables`](#22-variables-install-prompts): a `network_interface` type (pick a host interface or bridge), and `zfs_properties` on a `zfs_dataset` (`recordsize`, `compression`) for tuning per-app ZFS datasets.
@@ -529,13 +529,13 @@ x-fjord:
 
 Clients that do not recognize or cannot satisfy a listed `requires` token MUST treat the app as unavailable (or refuse install in pre-flight) rather than installing an app that cannot run.
 
-**Compatibility rule for required hardware**: when an app declares [`hardware.gpu.mode: required`](#212-hardware-hardware-passthrough-hints-proposed), it MUST also list the matching token in `requires` (`gpu` or `gpu-cuda`). Older catalog readers that ignore `hardware` still enforce `requires` and avoid installing an app that cannot work.
+**Compatibility rule for required hardware**: when an app declares [`hardware.gpu.mode: required`](#212-hardware-hardware-passthrough-hints), it MUST also list the matching token in `requires` (`gpu` or `gpu-cuda`). Older catalog readers that ignore `hardware` still enforce `requires` and avoid installing an app that cannot work.
 
 ---
 
-### 2.12 `hardware` (Hardware Passthrough Hints, Proposed)
+### 2.12 `hardware` (Hardware Passthrough Hints)
 
-OS- and engine-agnostic declaration of optional or required host hardware access, starting with `gpu` and structured so future `audio` (USB/OSS) or `serial` (Zigbee/Z-Wave dongles) hints fit the same block.
+OS- and engine-agnostic declaration of optional or required host hardware access. `hardware.gpu` is implemented in fjord 0.6 and `fjord-catalog`; future `audio` (USB/OSS) or `serial` (Zigbee/Z-Wave dongles) hints remain proposed under the same block.
 
 **Keep device paths out of `compose.yaml`**: catalog manifests MUST NOT hardcode host `devices:` entries in `compose.yaml` or edit global `/etc/devfs.rules`. Hardcoded device paths break portability across FreeBSD and Linux, and strict catalog consumers (such as FreeCORE) reject manifests that declare raw `devices:`. Instead, the manifest declares intent in `x-fjord.hardware` and each client translates it at install/start time for its own engine.
 
@@ -545,6 +545,7 @@ x-fjord:
     gpu:
       mode: optional          # "optional" (default) | "required"
       api: [openvino, opencl] # subset of: vaapi, opencl, openvino, vulkan, cuda
+      vendors: [intel]        # optional allowlist: intel, amd, nvidia
       reason: "Hardware-accelerated OpenVINO inference"
       env:                    # optional env vars injected only when GPU is enabled
         BIRDNET_OPENVINO_GPU: "true"
@@ -556,17 +557,18 @@ x-fjord:
 | :--- | :--- | :--- |
 | `mode` | No | `optional` (default) or `required`. Optional apps install and run on CPU when no matching GPU is present (or when the GPU is passed through to a VM). Required apps MUST also declare a matching [`requires`](#211-requires-host-capabilities) token. |
 | `api` | No | List of GPU APIs the app can use: `vaapi`, `opencl`, `openvino`, `vulkan`, `cuda`. Tells the client what kind of access to provision (DRM render nodes vs `/dev/nvidia*` + CUDA userland) and lets hosts match against what they support. |
+| `vendors` | No | Optional list of supported GPU vendors (`intel`, `amd`, `nvidia`, case-insensitive). When set, hosts with a different GPU vendor show a mismatch message and fall back to CPU for `optional` apps or refuse install for `required` apps. |
 | `reason` | No | Short human-readable explanation shown beside the install/settings GPU toggle. |
-| `env` | No | Map of environment variables injected into `.env` only when GPU passthrough is enabled, and removed cleanly when toggled off. |
+| `env` | No | Map of environment variables injected into the target service's `environment:` when GPU passthrough is enabled, and removed cleanly when toggled off. |
 | `hint` | No | Short UI note for apps whose GPU setting lives in their own web UI or database rather than an environment variable (for example Jellyfin VA-API). |
-| `services` | No | In a multi-service `stack`, the compose service names that receive GPU access. When omitted, applies to the primary/sole service. |
+| `services` | No | In a multi-service `stack`, the compose service names that receive GPU access. When omitted, applies to the primary/sole service (document order). |
 
 #### Host translation rules
 
 Clients implementing `hardware.gpu` SHOULD follow four host safety rules:
 
 1. **Per-container isolation only (never edit `/etc/devfs.rules`)**: On FreeBSD, translate `hardware.gpu` to per-container `devices:` in Podman/`ocijail` (which already mounts an isolated devfs per container) or per-jail dynamic `DEVICE` / `appjail devfs` rules in AppJail. Never mutate global `/etc/devfs.rules`.
-2. **Render nodes and least-privilege GIDs**: For DRM-based APIs (`vaapi`, `opencl`, `openvino`, `vulkan`), expose render nodes only (`/dev/dri/renderD*`, plus the backing `/dev/drm/<N>` node on FreeBSD because `/dev/dri/renderD*` is a symlink to `../drm/<N>`), never `card0`. Keep `0660` permissions with the host `video`/`render` GID (GID `44` on FreeBSD) via `group_add` / `VIDEO_GID` rather than `0666`. For `cuda`, use the host's NVIDIA/CDI plumbing.
+2. **Render nodes and least-privilege GIDs**: For DRM-based APIs (`vaapi`, `opencl`, `openvino`, `vulkan`), expose render nodes only (`/dev/dri/renderD*` on Linux, or the backing `/dev/drm/<N>` node on FreeBSD Podman because `/dev/dri/renderD*` is a symlink to `../drm/<N>`), never `card0`. Keep `0660` permissions with the host `video`/`render` GID (GID `44` on FreeBSD) via `group_add` / `VIDEO_GID` rather than `0666`. For `cuda`, use the host's NVIDIA/CDI plumbing.
 3. **Never auto-install kernel drivers**: Clients MUST NOT automatically install kernel modules (such as `drm-*-kmod` or firmware packages). Detect whether the host GPU is ready and leave driver installation to the administrator.
 4. **Declarative and reversible**: Resolve host device nodes at start time so moving a stack or passing a host GPU through to a VM degrades cleanly to CPU for `optional` apps, and toggling GPU off removes every injected device rule and `hardware.gpu.env` variable.
 
