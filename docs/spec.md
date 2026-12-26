@@ -548,8 +548,8 @@ x-fjord:
       vendors: [intel]        # optional allowlist: intel, amd, nvidia
       reason: "Hardware-accelerated OpenVINO inference"
       env:                    # optional env vars injected only when GPU is enabled
-        BIRDNET_OPENVINO_GPU: "true"
-      hint: "Or enable OpenVINO GPU in BirdNET-Go under Settings -> BirdNET Model."
+        LIBVA_DRIVER_NAME: "iHD"
+      hint: "Enable OpenVINO GPU in BirdNET-Go under Settings -> BirdNET Model."
       services: [birdnet-go]  # optional; defaults to the primary/sole service
 ```
 
