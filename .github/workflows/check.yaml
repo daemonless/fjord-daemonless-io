@@ -18,6 +18,12 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
         with:
+          repository: daemonless/fjord-catalog
+          path: _fjord-catalog
+      - name: Verify v1 schemas match fjord-catalog
+        run: diff -ru _fjord-catalog/schemas/v1 docs/schemas
+      - uses: actions/checkout@v7
+        with:
           repository: daemonless/fjord
           path: _fjord
           submodules: true

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://daemonless.io/schemas/fjord-catalog-v1.json",
+  "$id": "https://fjord.daemonless.io/schemas/fjord-catalog-v1.json",
   "title": "Fjord Catalog",
   "description": "Schema for Fjord catalog.json",
   "type": "object",
