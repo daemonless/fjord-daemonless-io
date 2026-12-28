@@ -11,8 +11,8 @@ description: "How fjord updates single stacks and all stacks at once: SBOM packa
 
 ## 1. What the Update Panel Shows
 
-![The Update panel: a patch version, the packages that change, one service ticked](img/update-dark.png#only-dark){ .glightbox }
-![The Update panel: a patch version, the packages that change, one service ticked](img/update-light.png#only-light){ .glightbox }
+![The Update panel: a patch version, the packages that change, one service ticked](img/update-dark.png#only-dark)
+![The Update panel: a patch version, the packages that change, one service ticked](img/update-light.png#only-light)
 
 Clicking **Update** on a stack opens a diff per service powered by each image's published SBOM:
 

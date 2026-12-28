@@ -63,12 +63,8 @@ hide:
           Click to Zoom
         </span>
       </div>
-      <a href="img/store-dark.png" class="glightbox" data-gallery="fjord-dark">
-        <img src="img/store-dark.png#only-dark" alt="The App Store filtering verified FreeBSD and Linux applications by category" loading="lazy">
-      </a>
-      <a href="img/store-light.png" class="glightbox" data-gallery="fjord-light">
-        <img src="img/store-light.png#only-light" alt="The App Store filtering verified FreeBSD and Linux applications by category" loading="lazy">
-      </a>
+      <img src="img/store-dark.png#only-dark" alt="The App Store filtering verified FreeBSD and Linux applications by category" loading="lazy">
+      <img src="img/store-light.png#only-light" alt="The App Store filtering verified FreeBSD and Linux applications by category" loading="lazy">
     </div>
 
     <div class="showcase-feature-strip">
@@ -108,12 +104,8 @@ hide:
           Click to Zoom
         </span>
       </div>
-      <a href="img/install-wizard-dark.png" class="glightbox" data-gallery="fjord-dark">
-        <img src="img/install-wizard-dark.png#only-dark" alt="The install wizard showing choices, HTTPS naming, and storage defaults" loading="lazy">
-      </a>
-      <a href="img/install-wizard-light.png" class="glightbox" data-gallery="fjord-light">
-        <img src="img/install-wizard-light.png#only-light" alt="The install wizard showing choices, HTTPS naming, and storage defaults" loading="lazy">
-      </a>
+      <img src="img/install-wizard-dark.png#only-dark" alt="The install wizard showing choices, HTTPS naming, and storage defaults" loading="lazy">
+      <img src="img/install-wizard-light.png#only-light" alt="The install wizard showing choices, HTTPS naming, and storage defaults" loading="lazy">
     </div>
 
     <div class="showcase-feature-strip">
@@ -153,12 +145,8 @@ hide:
           Click to Zoom
         </span>
       </div>
-      <a href="img/restore-points-dark.png" class="glightbox" data-gallery="fjord-dark">
-        <img src="img/restore-points-dark.png#only-dark" alt="Per-stack ZFS restore points and durable action history" loading="lazy">
-      </a>
-      <a href="img/restore-points-light.png" class="glightbox" data-gallery="fjord-light">
-        <img src="img/restore-points-light.png#only-light" alt="Per-stack ZFS restore points and durable action history" loading="lazy">
-      </a>
+      <img src="img/restore-points-dark.png#only-dark" alt="Per-stack ZFS restore points and durable action history" loading="lazy">
+      <img src="img/restore-points-light.png#only-light" alt="Per-stack ZFS restore points and durable action history" loading="lazy">
     </div>
 
     <div class="showcase-feature-strip">
@@ -198,12 +186,8 @@ hide:
           Click to Zoom
         </span>
       </div>
-      <a href="img/update-dark.png" class="glightbox" data-gallery="fjord-dark">
-        <img src="img/update-dark.png#only-dark" alt="The Update panel showing version bump and SBOM package diffs before updating" loading="lazy">
-      </a>
-      <a href="img/update-light.png" class="glightbox" data-gallery="fjord-light">
-        <img src="img/update-light.png#only-light" alt="The Update panel showing version bump and SBOM package diffs before updating" loading="lazy">
-      </a>
+      <img src="img/update-dark.png#only-dark" alt="The Update panel showing version bump and SBOM package diffs before updating" loading="lazy">
+      <img src="img/update-light.png#only-light" alt="The Update panel showing version bump and SBOM package diffs before updating" loading="lazy">
     </div>
 
     <div class="showcase-feature-strip">
@@ -243,12 +227,8 @@ hide:
           Click to Zoom
         </span>
       </div>
-      <a href="img/system-dark.png" class="glightbox" data-gallery="fjord-dark">
-        <img src="img/system-dark.png#only-dark" alt="System diagnostics: Checks, Cleanup, and History tabs" loading="lazy">
-      </a>
-      <a href="img/system-light.png" class="glightbox" data-gallery="fjord-light">
-        <img src="img/system-light.png#only-light" alt="System diagnostics: Checks, Cleanup, and History tabs" loading="lazy">
-      </a>
+      <img src="img/system-dark.png#only-dark" alt="System diagnostics: Checks, Cleanup, and History tabs" loading="lazy">
+      <img src="img/system-light.png#only-light" alt="System diagnostics: Checks, Cleanup, and History tabs" loading="lazy">
     </div>
 
     <div class="showcase-feature-strip">
@@ -490,12 +470,8 @@ On the AppJail engine the same happens for a jail: its image, virtual network an
         Click to Zoom
       </span>
     </div>
-    <a href="img/adopt-dark.png" class="glightbox" data-gallery="fjord-dark">
-      <img src="img/adopt-dark.png#only-dark" alt="Containers started by hand, offered for adoption with the stack each becomes" loading="lazy">
-    </a>
-    <a href="img/adopt-light.png" class="glightbox" data-gallery="fjord-light">
-      <img src="img/adopt-light.png#only-light" alt="Containers started by hand, offered for adoption with the stack each becomes" loading="lazy">
-    </a>
+    <img src="img/adopt-dark.png#only-dark" alt="Containers started by hand, offered for adoption with the stack each becomes" loading="lazy">
+    <img src="img/adopt-light.png#only-light" alt="Containers started by hand, offered for adoption with the stack each becomes" loading="lazy">
   </div>
 </div>
 
