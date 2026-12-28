@@ -5,7 +5,7 @@ description: "Diagnostics reference for fjord on FreeBSD and Linux: engine socke
 
 # Troubleshooting &amp; Host Diagnostics
 
-The **System** page and top **Conditions** banner continuously audit host readiness across FreeBSD and Linux. Below are root causes and copy-paste fixes for common host and runtime issues.
+The **System** page, top **Conditions** banner, and `fjord checks` CLI continuously audit host readiness across FreeBSD and Linux (run `fjord checks --fix <id>` to apply supported fixes from the terminal). Below are root causes and copy-paste fixes for common host and runtime issues.
 
 ---
 
@@ -87,12 +87,21 @@ The **System** page and top **Conditions** banner continuously audit host readin
 
 ---
 
-### Linux Firewall (`firewalld` / `ufw`) &amp; SELinux Mount Labels
+### Linux Firewall (`firewalld` / `ufw`), SELinux Mount Labels &amp; SMB Shares
 
 - **Symptom (Firewall)**: `fjordd` is running on Linux, but `http://<host>:3567` times out from another machine on your LAN.
 - **Remediation (Firewall)**: Open port `3567/tcp` on your management LAN (`sudo firewall-cmd --add-port=3567/tcp --permanent && sudo firewall-cmd --reload` on Fedora, or `sudo ufw allow 3567/tcp` on Ubuntu). Published container ports are opened automatically by Podman.
-- **Symptom (SELinux)**: Container logs report `Permission denied` on a custom host bind mount (such as `/srv/media`).
-- **Remediation (SELinux)**: `fjord` labels App Data directories automatically; for custom host paths on enforcing SELinux systems, enable the `:z` mount option on the stack's **Resources** tab (or run `chcon -R -t container_file_t <dir>`).
+- **Symptom (SELinux)**: Container logs report `Permission denied` on a custom host bind mount (such as `/srv/media`), or an SMB/CIFS share cannot be read inside a container.
+- **Remediation (SELinux)**: `fjord` labels App Data directories automatically; for custom host paths on enforcing SELinux systems, enable the `:z` mount option on the stack's **Resources** tab (or run `chcon -R -t container_file_t <dir>`). For SMB/CIFS shares, enable `virt_use_samba` via `fjord checks --fix selinux-smb` (or `sudo setsebool -P virt_use_samba 1`).
+
+---
+
+### FreeBSD Linuxulator (`linuxulator`), GPU Render Nodes (`gpu-dri`) &amp; `fdescfs`
+
+- **Linux containers on FreeBSD (`linuxulator`)**: Enable the Linux ABI kernel modules with `fjord checks --fix linuxulator` (or `sysrc linux_enable=YES && service linux start`), then toggle **Allow Linux containers** under **Settings -> General**.
+- **GPU passthrough (`gpu-dri`)**: `fjord` detects `/dev/dri/renderD*` (and backing `/dev/drm/<N>` on FreeBSD) automatically and never installs kernel drivers behind your back. If PCI GPU hardware is present without render nodes, install and load the matching `drm-*-kmod` driver on FreeBSD (see [GPU Acceleration](guides/gpu.md)).
+- **Crash restarts with published ports (`fdescfs`)**: FreeBSD `conmon` needs `fdescfs` mounted on `/dev/fd` so containers with published ports recover cleanly across restarts; apply it via `fjord checks --fix fdescfs`.
+- **Host port 53 (`dns-port`) &amp; hairpin NAT (`pf-local`)**: On FreeBSD hosts running a local resolver on port 53, `fjord` can move Podman's container DNS listener to a free port via `fjord checks --fix dns-port`. If published bridge ports answer from LAN hosts but time out from the FreeBSD host itself, run `fjord checks --fix pf-local`.
 
 ---
 
@@ -103,6 +112,13 @@ Reset the administrator password as root on the host (this also signs out all ac
 
 ```sh
 fjordd passwd
+```
+
+### Locked Out by Self-HTTPS (`Require HTTPS`)
+If your reverse proxy is unreachable or misconfigured after enabling Self-HTTPS under **Settings -> Names**, re-enable plain HTTP on port `3567` immediately from the host shell:
+
+```sh
+fjord allow-http
 ```
 
 ### Port Conflict (`port X/tcp is already in use`)

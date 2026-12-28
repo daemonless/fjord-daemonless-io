@@ -31,7 +31,7 @@ description: "Install and configure fjord on FreeBSD (Podman and AppJail) and Li
 
     ??? "Alternative FreeBSD methods (Release binary, Port, Source)"
 
-        **Release binary (`v0.5.0`):**
+        **Release binary:**
 
         Every [GitHub release](https://github.com/daemonless/fjord/releases) publishes static FreeBSD `amd64` and `arm64` binaries plus `SHA256SUMS`:
 
@@ -77,7 +77,7 @@ description: "Install and configure fjord on FreeBSD (Podman and AppJail) and Li
     Each release ships native `.rpm` and `.deb` packages (`amd64` and `arm64`) that pull in `podman` and `podman-compose`, enable `podman.socket` and `fjordd.service`, install the `fjord` CLI symlink, and print the URL to open:
 
     ```sh
-    V=0.5.0 A=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+    V=0.5.1 A=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 
     # Fedora / RHEL-compatible
     sudo dnf install -y https://github.com/daemonless/fjord/releases/download/v$V/fjord-$V-linux-$A.rpm
@@ -106,7 +106,7 @@ description: "Install and configure fjord on FreeBSD (Podman and AppJail) and Li
     - **Host firewall &amp; SELinux**: On Fedora Server (`firewalld`) or Ubuntu (`ufw`), **Setup** and **System** check whether port `3567` is open on your LAN and provide the exact command to allow it. With SELinux enforcing, `fjord` automatically labels App Data directories it creates and prompts to add `:z` when mounting custom host paths.
 
 !!! tip "Automated Setup &amp; Host Checks"
-    On first visit, **Setup** verifies your container sockets, Packet Filter (PF) anchors (`cni-rdr` / `appjail-nat`), `cni-epair` (v1.2.1+), `cni-dnsname`, firewall rules, and storage paths. Anything `fjordd` can configure safely gets a one-click **Set up** button; host-level edits show exact copyable commands.
+    On first visit, **Setup** verifies your storage root (showing Storage first on FreeBSD UFS hosts with a one-click switch to Podman's `vfs` driver), container sockets, Packet Filter (PF) anchors (`cni-rdr`, `netavark`, `appjail-nat`), `cni-epair` (v1.2.1+), `cni-dnsname`, and firewall rules. Anything `fjordd` can configure safely gets a one-click **Set up** button; host-level edits show exact copyable commands.
 
 ---
 
@@ -146,6 +146,9 @@ service fjordd restart
 | `FJORD_PODMAN_SOCKET` | `/var/run/podman/podman.sock` | Path to the Libpod API Unix socket (`/run/podman/podman.sock` on Linux). |
 | `FJORD_HOST_ADDR` | `127.0.0.1` | Host address probed for pre-flight port conflicts and advertised to the UI. |
 | `FJORD_CATALOG_URL` | *(unset)* | Bootstraps a custom App Store catalog URL on a fresh install. |
+| `FJORD_CATALOG_DIRECTORY` | `https://catalog.daemonless.io/v1/catalogs.json` | Directory URL used to discover official and community catalog presets. |
+| `FJORD_ACTION_TIMEOUT` | `2h` | Maximum duration allowed for long-running actions such as large image pulls or updates. |
+| `FJORD_DATA_DIR` | `/var/db/fjord` | Data directory override (used by offline CLI helpers such as `fjord allow-http`). |
 | `FJORD_ALLOWED_HOSTS` | *(unset)* | Comma-separated extra hostnames `fjordd` accepts when served behind a reverse proxy. |
 | `FJORD_TRUSTED_PROXY` | *(unset)* | Comma-separated proxy IPs or CIDRs whose `X-Forwarded-For` / `X-Forwarded-Proto` headers are trusted (marks session cookies `Secure` over HTTPS). |
 | `FJORD_AUTH` | `password` | `password` (built-in sign-in) or `none` (requires loopback `FJORD_LISTEN` or `FJORD_TRUSTED_PROXY`). |
