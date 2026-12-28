@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://daemonless.io/schemas/fjord-compose-v1.json",
+  "$id": "https://fjord.daemonless.io/schemas/fjord-compose-v1.json",
   "title": "Fjord Compose Manifest",
   "description": "Schema for a compose.yaml file containing an x-fjord manifest block",
   "type": "object",
@@ -41,6 +41,8 @@
               "items": { "type": "string" }
             },
             "requires": {
+              "deprecated": true,
+              "description": "Deprecated legacy field; use top-level x-fjord.requires.",
               "type": "array",
               "items": {
                 "type": "object",

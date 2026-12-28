@@ -7,7 +7,7 @@ description: "FreeBSD Jail Orchestration Runtime Descriptor: a vendor-neutral st
 
 **FreeBSD Jail Orchestration Runtime Descriptor**<br>
 **Status**: Draft. Manifests and catalogs on the wire say format version `0.1` (with `min_catalog_version: "0.2"` for newer capability gates); the [implementation status](#implementation-status) table says what fjord 0.6 and the daemonless catalog implement today, and what is still a proposal.<br>
-**Schemas**: [`fjord-compose-v1.json`](schemas/fjord-compose-v1.json) (manifest) &middot; [`fjord-catalog-v1.json`](schemas/fjord-catalog-v1.json) (catalog index)<br>
+**Schemas** (canonical source in [`daemonless/fjord-catalog/schemas/v1/`](https://github.com/daemonless/fjord-catalog/tree/main/schemas/v1)): [`fjord-compose-v1.json`](schemas/fjord-compose-v1.json) (manifest) &middot; [`fjord-catalog-v1.json`](schemas/fjord-catalog-v1.json) (catalog index) &middot; [`fjord-sources-v1.json`](schemas/fjord-sources-v1.json) (sources config) &middot; [`fjord-directory-v1.json`](schemas/fjord-directory-v1.json) (hub directory)<br>
 **Scope**: Metadata and Orchestration Schema for OCI Containers and Jails on FreeBSD and Linux<br>
 **Author**: Michael Johnson (`michaeljohnson@ahze.net`)
 
