@@ -7,6 +7,7 @@ Checks across all generated HTML pages:
 3. Unrendered admonitions / details fences (!!! note, ??? ") left as body text.
 4. Broken YAML frontmatter rendered into visible <p>title: ... body text.
 5. Broken internal relative links to missing local HTML/asset files.
+6. Duplicate GLightbox classes on <img> or nested <a class="glightbox"> tags.
 """
 import pathlib
 import re
@@ -18,6 +19,8 @@ marker = re.compile(r'<span class="c1?">[^<]*\((\d+)\)!?</span>')
 raw_admonition = re.compile(r"(?:<p>|<li>|\n)\s*(?:!!!|\?\?\?\+?)\s+(?:[a-z]+|\"|&quot;)")
 raw_frontmatter = re.compile(r"<p>\s*title:\s*(?:\"|&quot;|')")
 href_re = re.compile(r'href="([^"]+)"')
+img_glb_re = re.compile(r'<img\b[^>]*\bclass="[^"]*\bglightbox\b')
+nested_glb_re = re.compile(r'<a\b[^>]*\bclass="[^"]*\bglightbox\b[^>]*>\s*<a\b[^>]*\bclass="[^"]*\bglightbox\b')
 
 problems = []
 
@@ -34,6 +37,10 @@ for page in sorted(site.rglob("*.html")):
         problems.append(f"{page}: unrendered admonition shown as text: {snippet}")
     for m in raw_frontmatter.finditer(prose):
         problems.append(f"{page}: broken YAML frontmatter rendered as body text")
+    if img_glb_re.search(prose):
+        problems.append(f"{page}: redundant .glightbox class on <img> (auto glightbox already wraps images)")
+    if nested_glb_re.search(prose):
+        problems.append(f"{page}: nested <a class=\"glightbox\"> tags (remove manual <a> wrapper)")
 
     # Verify relative internal href targets exist in the rendered site.
     for m in href_re.finditer(prose):

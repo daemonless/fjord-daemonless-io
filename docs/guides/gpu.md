@@ -14,13 +14,13 @@ For detailed driver and firmware compatibility by GPU generation, see the [FreeB
    pciconf -lv | grep -B1 -A3 class=0x03
    ```
 
-2. Install the matching DRM kernel module from `FreeBSD-ports-kmods` so its ABI matches your FreeBSD release:
+2. Install the DRM kernel module and GPU firmware metaport:
 
    ```sh
-   pkg install -r FreeBSD-ports-kmods drm-612-kmod
+   pkg install drm-kmod
    ```
 
-   If `drm-612-kmod` is unavailable or causes issues on your hardware, `drm-66-kmod` is also available in `FreeBSD-ports-kmods`.
+   On FreeBSD 15, `FreeBSD-ports-kmods` is enabled by default in `/etc/pkg/FreeBSD.conf` so `drm-kmod` pulls the release-matched DRM driver and `gpu-firmware-kmod` automatically. If you need to pin a specific branch (for example `drm-66-kmod` on older hardware), install it directly from `FreeBSD-ports-kmods`.
 
 3. Load the driver for your GPU and persist it across reboots:
 
