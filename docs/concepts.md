@@ -5,7 +5,27 @@ description: "How fjord models container orchestration on FreeBSD and Linux: fil
 
 # Architecture &amp; Core Concepts
 
-`fjord` is built around one core rule: **the filesystem is the source of truth**. Rather than locking container definitions inside an internal database, `fjordd` reads and writes standard Compose files (or AppJail director bundles) and `.env` files directly on disk, driven identically by the web UI and the [`fjord` CLI](cli.md).
+The FJORD ecosystem is intentionally split into three independent pieces so nothing locks you into a single UI or appliance OS:
+
+| Piece | What It Is | Who Uses It |
+| :--- | :--- | :--- |
+| **1. FJORD Specification** ([`spec.md`](spec.md)) | An open, vendor-neutral extension (`x-fjord`) on top of standard Compose files, published with JSON Schemas (`fjord-compose-v1.json`, `fjord-catalog-v1.json`). | `fjord`, [Sylve](https://sylve.io), [FreeCORE](https://freecore.org), and any custom CLI or UI. |
+| **2. FJORD Catalogs** ([`catalogs.md`](catalogs.md)) | Static HTTPS app and base-image feeds (`catalog.json`, `manifests/*.yaml`, `icons/`), hosted at `catalog.daemonless.io` or published by anyone with `fjord-catalog`. | Consumed directly by `fjord`, Sylve, and FreeCORE; built from standard image repos. |
+| **3. The `fjord` App** (`fjordd` + Web UI + [`fjord` CLI](cli.md)) | The reference single-host container and jail manager for FreeBSD (Podman &amp; AppJail) and Linux (Podman). | Administrators wanting one-click app installs, persistent OS jails, ZFS restore points, and plain files on disk. |
+
+```mermaid
+flowchart LR
+    Spec["FJORD Spec\n(Compose + x-fjord)"] -. defines .-> Cat["Static HTTPS Catalogs\n(catalog.daemonless.io / custom)"]
+    Cat --> Fjord["fjord App\n(Reference Web UI &amp; CLI)"]
+    Cat --> Sylve["Sylve"]
+    Cat --> FreeCORE["FreeCORE"]
+```
+
+---
+
+## Filesystem as Source of Truth
+
+The `fjord` app is built around one core rule: **the filesystem is the source of truth**. Rather than locking container definitions inside an internal database, `fjordd` reads and writes standard Compose files (or AppJail director bundles) and `.env` files directly on disk, driven identically by the web UI and the [`fjord` CLI](cli.md).
 
 ```text
 /var/db/fjord/
@@ -63,12 +83,12 @@ On FreeBSD, Podman and AppJail coexist on the same host and can be chosen per st
 
 ## 3. Catalogs &amp; Manifests
 
-The App Store consumes static HTTPS **catalogs** (`catalog.json`, `manifests/<id>.yaml`, and `icons/`):
+The App Store consumes static HTTPS **catalogs** (`catalog.json`, `manifests/<id>.yaml`, and `icons/`). See [Catalogs &amp; Publishing](catalogs.md) for the full guide to built-in feeds and publishing your own catalog.
 
-- **OS-aware defaults**: Fresh FreeBSD hosts enable the **Daemonless** catalog (`130+` native FreeBSD images, stacks, and appliances); fresh Linux hosts enable the verified **Linux** catalog (`180+` install-tested LinuxServer.io images plus multi-OS Daemonless appliances).
-- **Multi-catalog merge**: Add community, private, or custom HTTPS catalogs in **Settings → Catalogs** (or refresh via `fjord catalog refresh`). `fjordd` filters entries by host OS and CPU architecture (`amd64` / `arm64`).
+- **OS-aware defaults**: Fresh FreeBSD hosts enable the **Daemonless** catalog (`155+` native FreeBSD images, stacks, and appliances) plus **FreeBSD Bases** and **Linux Bases** for persistent jails and containers; fresh Linux hosts enable the verified **LinuxServer** catalog (`180+` install-tested Linux images) plus multi-OS Daemonless appliances.
+- **Multi-catalog merge**: Add community, private, or custom HTTPS catalogs in **Settings -> Catalogs** (or refresh via `fjord catalog refresh`). `fjordd` filters entries by host OS and CPU architecture (`amd64` / `arm64`).
 - **Community catalogs**: On FreeBSD, [AppJail Makejails](https://github.com/AppJail-makejails/central/blob/main/fjord.md) publishes an official AppJail OCI catalog at `https://appjail-makejails.github.io/central/v1/AppJail`.
-- **Release channels &amp; SBOMs**: Manifests expose release trains (`latest`, `pkg`, `pkg-latest`), install-time choices (`database=postgres`), typed settings, and image SBOMs used to compute package-level update diffs.
+- **Release channels &amp; SBOMs**: Manifests expose release trains (`latest`, `pkg`, `pkg-latest`), install-time choices (`database=postgres`), typed settings, GPU hardware hints, and image SBOMs used to compute package-level update diffs.
 
 ---
 
@@ -130,7 +150,7 @@ If you manage FreeBSD servers with `jail.conf`, `bastille`, `iocage`, or raw `ap
 
 - **Contained state tree**: All `fjord` state lives under `/var/db/fjord/` (`stacks/`, `settings.json`, `auth.json`, `history/`, `backups/`) and your configured App Data dataset (for example `zroot/containers/<stack>`). Stopping or uninstalling `sysutils/fjord` leaves your running containers, jails, `compose.yaml` files, and ZFS datasets intact.
 - **Explicit host setup**: `fjordd` never silently rewrites `/etc/pf.conf`, `/etc/rc.conf`, or `/boot/loader.conf` behind your back. **Setup** and **System → Checks** show every missing Packet Filter anchor (`cni-rdr/*`, `appjail-nat/*`, or `netavark`) and service toggle with the exact shell command or a one-click **Set up** action.
-- **Migrating from `bastille` or `iocage` pet jails**: `fjord` manages immutable OCI/AppJail application stacks rather than mutable base-system pet jails. To migrate an app (such as Radarr, Plex, or Jellyfin) from a `bastille` or `iocage` jail, install the app in `fjord`, stop both instances, copy the application's config directory (for example `/usr/local/radarr` or `/config`) into `/var/db/fjord/containers/<stack>/config`, fix UID/GID ownership (`1000:1000`), and start the `fjord` stack. Standalone `podman run` containers and `appjail` jails can be converted directly in place via **Adopt**.
+- **Migrating from `bastille` or `iocage` pet jails**: `fjord` manages both immutable OCI/AppJail application stacks and persistent base-OS jails/containers (created from **Create your own** with in-place package and `rc.d` daemon management). To migrate an app (such as Radarr, Plex, or Jellyfin) from a `bastille` or `iocage` jail into a catalog stack, install the app in `fjord`, stop both instances, copy the application's config directory (for example `/usr/local/radarr` or `/config`) into `/var/db/fjord/containers/<stack>/config`, fix UID/GID ownership (`1000:1000`), and start the `fjord` stack. Standalone `podman run` containers and `appjail` jails can be converted directly in place via **Adopt**.
 - **Catalog provenance &amp; independence**: The default FreeBSD catalog is built openly from the [Daemonless](https://github.com/daemonless) repositories using `dbuild` and FreeBSD VM integration tests, publishing per-image SBOMs (`sbom.json`). You can also attach community catalogs such as [AppJail Makejails](https://github.com/AppJail-makejails/central/blob/main/fjord.md) (`https://appjail-makejails.github.io/central/v1/AppJail`), disable the default catalog, or host your own static HTTPS catalog in **Settings → Catalogs**; installed stacks continue running from `/var/db/fjord/stacks/` even if a catalog URL is offline.
 
 ---
