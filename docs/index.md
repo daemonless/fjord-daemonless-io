@@ -13,12 +13,12 @@ hide:
     </div>
     <h1>fjord</h1>
     <p class="hero-subtitle">Run FreeBSD containers and jails from plain Compose files</p>
-    <p class="hero-tagline">Install 140+ native FreeBSD apps (Podman &amp; AppJail) and 180+ Linux apps with per-app ZFS datasets, restore points, SBOM package diffs, and real LAN addresses.</p>
+    <p class="hero-tagline">Install 155+ native FreeBSD apps (Podman &amp; AppJail), 180+ Linux apps, and persistent OS jails with per-app ZFS datasets, restore points, SBOM package diffs, and real LAN addresses.</p>
     <div class="hero-buttons">
       <a href="install/" class="md-button md-button--primary">Get Started</a>
+      <a href="quickstart/" class="md-button">First Steps</a>
       <a href="demo/" target="_blank" rel="noopener" class="md-button">Try Live Demo</a>
-      <a href="https://daemonless.io/images/" class="md-button">Browse 140+ FreeBSD Apps</a>
-      <a href="#video-walkthrough" class="md-button">6-Min Walkthrough</a>
+      <a href="catalogs/" class="md-button">Explore Catalogs</a>
     </div>
   </div>
   <div class="window-frame">
@@ -77,7 +77,7 @@ hide:
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
           Filtered to Your Host
         </h4>
-        <p>Shows 140+ native FreeBSD apps on FreeBSD and 180+ tested apps on Linux, hiding images not built for your CPU architecture.</p>
+        <p>Shows 155+ native FreeBSD apps on FreeBSD and 180+ tested apps on Linux, hiding images not built for your CPU architecture.</p>
       </div>
       <div class="showcase-feature-card">
         <h4>
@@ -573,9 +573,9 @@ On the AppJail engine the same happens for a jail: its image, virtual network an
 
 <div class="fj-section fj-build" id="build-your-own">
   <div class="fj-build-panel">
-    <p class="fj-build-kicker">Published schemas</p>
+    <p class="fj-build-kicker">Open spec &amp; static catalogs</p>
     <h2>Don't like what you see? <span class="fj-build-accent">Build your own.</span></h2>
-    <p class="fj-build-desc">fjord publishes its catalog and manifest schemas openly (<a href="schemas/fjord-compose-v1.json"><code>fjord-compose-v1.json</code></a> and <a href="schemas/fjord-catalog-v1.json"><code>fjord-catalog-v1.json</code></a>), so any CLI, TUI, or web interface can validate and install from the same manifests.</p>
+    <p class="fj-build-desc">The <strong>FJORD spec</strong> (<a href="schemas/fjord-compose-v1.json"><code>fjord-compose-v1.json</code></a> and <a href="schemas/fjord-catalog-v1.json"><code>fjord-catalog-v1.json</code></a>) and static <a href="catalogs/"><strong>catalogs</strong></a> are separate from the <code>fjord</code> app, so any CLI, TUI, or web platform can validate and install from the same manifests.</p>
     <div class="fj-build-slots" aria-hidden="true">
       <span class="fj-build-slot">fjord</span>
       <span class="fj-build-slot">Sylve</span>
@@ -583,6 +583,7 @@ On the AppJail engine the same happens for a jail: its image, virtual network an
       <span class="fj-build-slot fj-build-slot--yours">+ yours</span>
     </div>
     <a href="spec/" class="md-button md-button--primary">Read the spec</a>
+    <a href="catalogs/" class="md-button">How catalogs work</a>
   </div>
 </div>
 
