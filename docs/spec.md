@@ -6,7 +6,7 @@ description: "FreeBSD Jail Orchestration Runtime Descriptor: a vendor-neutral st
 # FJORD Specification (Draft)
 
 **FreeBSD Jail Orchestration Runtime Descriptor**<br>
-**Status**: Draft. Manifests and catalogs on the wire say format version `0.1`; the [implementation status](#implementation-status) table says what fjord 0.5 and the daemonless catalog implement today, and what is still a proposal.<br>
+**Status**: Draft. Manifests and catalogs on the wire say format version `0.1` (with `min_catalog_version: "0.2"` for newer capability gates); the [implementation status](#implementation-status) table says what fjord 0.6 and the daemonless catalog implement today, and what is still a proposal.<br>
 **Schemas**: [`fjord-compose-v1.json`](schemas/fjord-compose-v1.json) (manifest) &middot; [`fjord-catalog-v1.json`](schemas/fjord-catalog-v1.json) (catalog index)<br>
 **Scope**: Metadata and Orchestration Schema for OCI Containers and Jails on FreeBSD and Linux<br>
 **Author**: Michael Johnson (`michaeljohnson@ahze.net`)
@@ -69,25 +69,25 @@ A compliant FJORD host environment provides:
 
 ## Implementation status
 
-What fjord 0.5 and the daemonless catalog implement today, and what this draft still proposes. Proposed items are open for discussion; nothing published depends on them.
+What fjord 0.6 and the daemonless catalog implement today, and what this draft still proposes. Proposed items are open for discussion; nothing published depends on them.
 
 | Area | Implemented | Proposed |
 | :--- | :--- | :--- |
-| [`info`](#21-info-application-metadata) | `id`, `name`, `description`, `category`, `class` (`service`, `stack`, `part`), `icon`, `version`, `upstream_url`, `web_url`, `web_port` / `web_https` (the Open link), `own_origin`, `name_env`, `only_for_archs` | `requires`, `health_url`, classes `agent` / `gui` |
-| [`variables`](#22-variables-install-prompts) | types `port`, `string`, `secret`, `path`, `zfs_dataset` (a per-app ZFS child dataset when the app data root is a dataset mountpoint, else a folder), `image_tag`, `public_url` (`needs: domain`); `label`, `default`, `optional`, `level`, `generate`, `format` (`hex`, `base64`, `password`), `behind_proxy`, `host_permissions`, `image`; required secrets are generated (64 hex chars, 32-byte standard base64 when `format: base64`, a 20-char mixed-case/digit/symbol password when `format: password`, or 20 unambiguous letters and digits for `login.password`) | `network_interface`; `zfs_properties` tuning |
+| [`info`](#21-info-application-metadata) | `id`, `name`, `description`, `notes`, `category`, `class` (`service`, `stack`, `part`), `icon`, `version`, `upstream_url`, `web_url`, `web_port` / `web_https` (the Open link), `own_origin`, `name_env` (`{name}`, `{names}`, `{proxy}`), `only_for_archs` | `requires`, `health_url`, classes `agent` / `gui` |
+| [`variables`](#22-variables-install-prompts) | types `port`, `string`, `secret`, `path`, `zfs_dataset` (a per-app ZFS child dataset when the app data root is a dataset mountpoint, else a folder), `image_tag`, `public_url` (`needs: domain`), `bool`, `int`, `choice`, `size`; `label`, `default`, `optional`, `level`, `generate`, `format` (`hex`, `base64`, `password`), `behind_proxy`, `host_permissions`, `image`, `on`/`off`, `min`/`max`, `options`; required secrets are generated (64 hex chars, 32-byte standard base64 when `format: base64`, a 20-char mixed-case/digit/symbol password when `format: password`, or 20 unambiguous letters and digits for `login.password`) | `network_interface`; `zfs_properties` tuning |
 | [`variants`](#23-variants-image-tags) | the image's tags to pick from (`id`, `label`, `default`, `version`, `aliases`); the client asks the registry what each tag is built for | - |
 | [`networking`, `hostnames`](#24-networking-and-hostnames-stacks) | per service `default` or `private`, `*` for the rest; the variable each service is found by | - |
 | [`choices`](#25-choices-questions-at-install) | a database (`sqlite`, `postgres`, `mariadb`, `external`) or a part, with everything each answer adds, drops, sets and asks for | - |
 | [`login`](#26-login-app-sign-in) | `user`, `password` (a literal default or `${VAR}`), and `note`, shown beside Open so the person knows how to sign in | - |
-| [`provides.names`](#27-providesnames-names-and-https) | `port`, `key`, `setup_token`, `client_url`, `client_id`, `client_name` on a reverse-proxy stack that gives other apps names and HTTPS | - |
+| [`provides.names`](#27-providesnames-names-and-https) | `port`, `key`, `setup_token`, `client_url`, `client_id`, `client_name` on an app that gives other stacks names and HTTPS over the `/api/v1` provider API, or a linked external provider | - |
 | [`appjail`](#210-appjail-the-appjail-bundle) | the AppJail bundle (`director`, `makejail`, `template_conf`, `env_defaults`, `extras`), run as-is by `appjail-director`; each choice option carries its AppJail form | - |
 | [Jail annotations](#28-freebsd-jail-annotations) | `org.freebsd.jail.*` in a service's `annotations:` | - |
 | [`host`](#29-host-proposed) | - | `vnet_required`, `vnet_bridge`, `min_freebsd_version` (`devfs_rules` superseded by [`hardware`](#212-hardware-hardware-passthrough-hints)) |
-| [`requires`](#211-requires-host-capabilities) | `x-fjord.requires` and catalog `requires` passthrough in `fjord-catalog` (`linuxulator`, etc.) | client pre-flight gating and `gpu` / `gpu-cuda` tokens |
-| [`hardware`](#212-hardware-hardware-passthrough-hints) | `hardware.gpu` (`mode`, `api`, `vendors`, `reason`, `env`, `hint`, `services`) in fjord 0.6 and `fjord-catalog` | extensible to `audio`, `serial` |
-| [Catalog](#3-catalog-distribution) | per catalog `catalog.json` (with `os`, `requires`, `min_catalog_version`, and stack `parts`), `manifests/<id>.yaml`, `icons/`, plus `sources.json` published by the catalog builder; several catalogs merged in one store by base URL, filtered by host OS and `min_catalog_version` | `catalog_version`, per-app `updated`, `hardware` summary |
-| [Install](#41-install) | manifest → choices → app data location → generated secrets → pre-flight (ports, addresses, the tag's architecture), refused before anything is written → app data folders / ZFS datasets → networks → `.env` → engine → stay-up check and optional name | `requires` and `min_freebsd_version` checks, `zfs_properties` tuning, per-container `hardware` passthrough |
-| [Teardown](#42-teardown) | stop and remove; app data kept unless the user asks to delete it; deleting with data destroys the app's dataset and the snapshots fjord took for it (including on a shared dataset); a private network goes with its stack | - |
+| [`requires`](#211-requires-host-capabilities) | `x-fjord.requires` and catalog `requires` passthrough in `fjord-catalog`, plus fail-closed client pre-flight gating in fjord 0.6 (`linuxulator`, `gpu`, `gpu-cuda`, and unknown tokens) | additional capability tokens |
+| [`hardware`](#212-hardware-hardware-passthrough-hints) | `hardware.gpu` (`mode`, `api`, `vendors`, `reason`, `env`, `hint`, `services`) in fjord 0.6 and `fjord-catalog` | extensible to `audio`, `serial`, `tun` |
+| [Catalog](#3-catalog-distribution) | per catalog `catalog.json` (with `kind` `apps` or `bases`, `os`, `requires`, `min_catalog_version`, stack `parts`, and curated `bases[]` OS catalogs), `manifests/<id>.yaml` (including `x-fjord.min_catalog_version`), `icons/`, plus `sources.json` and `catalogs.json` directory; several catalogs merged in one store by base URL, filtered by host OS and `min_catalog_version` | `catalog_version`, per-app `updated`, `hardware` summary |
+| [Install](#41-install) | manifest -> choices -> app data location -> generated secrets -> pre-flight (`min_catalog_version`, `requires`, ports, addresses, the tag's architecture), refused before anything is written -> app data folders / ZFS datasets -> networks -> `.env` -> engine -> stay-up check and optional name | `min_freebsd_version` checks, `zfs_properties` tuning |
+| [Teardown](#42-teardown) | stop and remove; app data kept unless the user asks to delete it; deleting with data destroys the app's dataset and the snapshots fjord took for it (including on a shared dataset); a private network and any names given to the stack go with it | - |
 | [Update](#43-update) | per service or across behind stacks (**Update all**): version change + SBOM package diff; pre-update ZFS snapshot; recreate + 30 s health watch; **Roll back** restores the image and offers data restore; **Keep up to date** applies rebuilds and minor versions in a nightly window after a 24 h soak and undoes failed runs | a prompt for variables a new manifest adds |
 | [History](#44-history) | durable record per stack of what happened (install, update, roll back, restore, start, stop, delete) and who triggered it (a person or automatic), with secret-redacted failure log excerpts | - |
 
@@ -180,8 +180,8 @@ x-fjord:
 
 1.  **Image**: a standard OCI reference. In a FreeBSD catalog it points to a FreeBSD-native image; in a Linux catalog it points to a Linux image.
 2.  **Jail annotation**: passed by ocijail to `jail_set(2)`. See [2.8](#28-freebsd-jail-annotations).
-3.  **Variable references**: `${NAME}` in the compose is filled from `.env`, which the client writes from the `variables` answers. The compose itself is never edited.
-4.  **Format version**: `"0.1"` for everything this page describes.
+3.  **Variable references**: `${NAME}` in the compose is filled from `.env`, which the client writes from the `variables` answers; placeholders stay in `compose.yaml` rather than being substituted in place.
+4.  **Format version**: `"0.1"` for everything this page describes. Manifests that require newer client features (such as `requires` or required `hardware`) also declare top-level `x-fjord.min_catalog_version` (for example `"0.2"`), which clients enforce during both catalog browsing and direct manifest installs.
 5.  **Icon**: a path relative to the catalog, see [3](#3-catalog-distribution).
 6.  **Web port**: the host side of the port the web UI is published on, so the client can link to it.
 7.  **App data**: a relative default is a folder under the client's app data location, made with `host_permissions`.
@@ -198,6 +198,7 @@ The top-level `name` is the app id. A client names the project after the stack i
 | `id` | Yes | The app id: lowercase letters, digits, `.`, `_`, `-`. Matches the catalog entry and the manifest's file name. |
 | `name` | Yes | Human-readable title. |
 | `description` | Yes | One or two sentences on what the app does. |
+| `notes` | No | Optional short Markdown setup notes displayed in the install wizard (kept separate from README-only documentation). |
 | `category` | Yes | A grouping for the store (`Media`, `Storage`, `Network`, ...). |
 | `class` | Yes | `service`, `stack` or `part` (see below). |
 | `icon` | No | Path to the icon, relative to the catalog (`icons/<id>.svg` or `.png`). |
@@ -206,8 +207,8 @@ The top-level `name` is the app id. A client names the project after the stack i
 | `web_url` | No | The upstream project's website. |
 | `web_port` | No | The host port of the web UI: a literal (`"8096"`) or a variable reference (`${WEB_PORT}`). Gives the app an **Open** link. |
 | `web_https` | No | `true` when the web UI answers over HTTPS. |
-| `own_origin` | No | `true` when the app checks `Origin` and `Referer` against its own address (e.g. UniFi), so a names provider forwards those headers as the backend's own origin. |
-| `name_env` | No | A map of `VAR: template` filled when a names provider gives the app a name (`{name}` for the primary name, `{names}` for all of its names comma-separated), for apps that check a host allowlist (e.g. SABnzbd) or require a public URL in `.env`. |
+| `own_origin` | No | `true` when the app checks `Origin` and `Referer` against its own address (e.g. UniFi), so a [names provider](#27-providesnames-names-and-https) forwards those headers as the backend's own origin. |
+| `name_env` | No | A map of `VAR: template` filled when a [names provider](#27-providesnames-names-and-https) gives, changes, or removes the app's names: `{name}` for the primary hostname (e.g. `sabnzbd.apps.lan`, without scheme), `{names}` for all of its hostnames comma-separated, and `{proxy}` for the provider's source subnets or host addresses comma-separated. Used by apps that check a host allowlist (SABnzbd), trust only their reverse proxy (Home Assistant's `trusted_proxies`), or take a public URL in `.env` (`https://{name}`). |
 | `only_for_archs` | No | The architectures the image is built for, in FreeBSD `uname -p` spelling (`amd64`, `aarch64`), when it is not built for every one. The catalog entry's `architectures` normalizes them to Go/OCI spelling (`amd64`, `arm64`). |
 
 Two additional `info` fields are proposed but not implemented yet: `requires` (an array of `{id, optional, reason}` application dependencies) and `health_url` (a relative HTTP path to probe and open instead of `/`).
@@ -246,6 +247,9 @@ Each variable is a prompt in the install wizard and a line in `.env`. The compos
 | `format` | No | Secrets only. Shape of a generated secret: `hex` (default), `base64`, or `password`. See below. |
 | `host_permissions` | No | `zfs_dataset` only: `uid`, `gid` and octal `mode` for the folder the client makes. Default `1000`, `1000`. |
 | `image` | `image_tag` only | The image whose tag this variable picks (`ghcr.io/daemonless/immich-server`). |
+| `on`, `off` | No | `bool` only: strings written when switched on or off. Default `"true"` and `"false"`. |
+| `min`, `max` | No | `int` only: inclusive integer bounds checked before install. |
+| `options` | `choice` only | Allowed answers for a `choice` variable, each a scalar string or `{value, label}`. |
 | `needs` | No | `public_url` only. `domain`: the address must be `https://` with a host name, not an IP or a bare host name. See below. |
 | `behind_proxy` | No | The value this variable takes when the app is served through a reverse proxy. See below. |
 
@@ -254,6 +258,10 @@ Each variable is a prompt in the install wizard and a line in `.env`. The compos
 | Type | Prompt | Behavior |
 | :--- | :--- | :--- |
 | `string` | Text field | Any text. |
+| `bool` | Toggle | Writes `on` or `off` (default `"true"` / `"false"`). A `string` (or untyped) variable whose default is `"true"` or `"false"` is treated as `bool`. |
+| `int` | Number field | An integer, checked against `min` and `max` when set. |
+| `choice` | Dropdown | One of `options`. |
+| `size` | Size field | A positive integer with a unit (`512m`, `50g`, `1TB`), matching `^[1-9][0-9]*[kmgtKMGT][bB]?$`. |
 | `secret` | Masked field | A password or key. See **Secrets** below. |
 | `port` | Port number | 1–65535. Checked for a clash with ports in use before install. |
 | `path` | Host folder picker | An absolute host path. An empty default asks for the user's own folder (a media library); with `optional: true` it may stay empty. |
@@ -443,7 +451,7 @@ x-fjord:
 
 ### 2.7 `provides.names` (Names and HTTPS)
 
-An app that serves as a reverse proxy and local certificate authority for other stacks declares `x-fjord.provides.names`:
+An app that gives other stacks HTTPS names (such as `radarr.apps.lan` or `radarr.example.com`, using either its own local certificate authority or public ACME certificates) declares `x-fjord.provides.names`:
 
 ```yaml
 x-fjord:
@@ -457,14 +465,43 @@ x-fjord:
       client_name: ${RP_PAIRING_NAME}
 ```
 
-| Field | Description |
-| :--- | :--- |
-| `port` | The container port of the provider's HTTPS management API. |
-| `key` | The `${VAR}` holding the bearer key the client authenticates with (generated by the client at install). |
-| `setup_token` | Optional `${VAR}` holding the one-time token opened as `#token=<value>` on the provider's first-run setup page. |
-| `client_url` | Optional `${VAR}` filled with the URL the client itself was opened at when installing the provider, so the provider can link back to it. |
-| `client_id` | Optional `${VAR}` filled with the client's permanent instance ID, so the provider can tell several clients apart. |
-| `client_name` | Optional `${VAR}` filled with the client's display name (for example `"fjord on myhost"`). |
+| Field | Required | Description |
+| :--- | :--- | :--- |
+| `port` | Yes | Container port of the provider's HTTPS management API and setup UI (`1`–`65535`). |
+| `key` | Yes | `${VAR}` holding the bearer key the client authenticates with. Must be a required `secret` variable (`optional` not `true`) so the client generates it at install; the provider registers it on first start. |
+| `setup_token` | No | `${VAR}` holding the one-time token opened as `#token=<value>` on the provider's first-run setup page until setup completes. When declared, its variable in `variables` MUST also be a required `secret` (`optional` not `true`) so the client generates it at install. |
+| `client_url` | No | `${VAR}` filled with the URL the client itself was opened at when installing the provider, so the provider can show a link back to it. |
+| `client_id` | No | `${VAR}` filled with the client's permanent instance ID, so a provider shared by several clients tells them apart. |
+| `client_name` | No | `${VAR}` filled with the client's display name (for example `"fjord on myhost"`). |
+
+#### Pairing and reachability
+
+- **Client-owned variables**: Every `${VAR}` referenced in `provides.names` is owned by the client rather than prompted in the install wizard. At install, the client generates `key` and `setup_token`, fills `client_url`, `client_id`, and `client_name`, and omits `key` and `setup_token` from user-facing "generated secrets" notices (offering a setup link with `#token=<value>` instead while `setup.complete` is `false`).
+- **Reaching `port`**: When the provider has its own reachable network address, the client connects to `https://<address>:<published_or_container_port>`; when published on the host's bridge, a daemon on the same host connects to `https://<container_bridge_ip>:<port>` while browsers open the host's published port.
+- **Linking an external provider**: A client that did not install the provider can pair with one running elsewhere via a one-time link from the provider (`https://<provider>/link#code=XXXX-XXXX`). The client sends `POST /api/v1/pair` (unauthenticated) with `{code, client: {id, name, url}}` and expects `201 Created` returning `{key, domain, proxyName, needed, fingerprint, rootUrl}`.
+
+#### Certificate pinning
+
+1. Before first-run setup completes (`setup.complete: false`), the provider may serve a bootstrap self-signed certificate; initial calls are not TLS-verified.
+2. Once `GET /api/v1/status` reports `setup.complete: true` with non-empty `domain` and `proxyName`, the client calls `GET /api/v1/trust`. When `needed` is `true`, the client fetches the PEM root certificate at `rootUrl`, verifies its SHA-256 digest against `fingerprint`, and pins it with `proxyName` as TLS `ServerName` for every later call. When `needed` is `false` (public certificates), the client verifies against system roots with `proxyName` as `ServerName`.
+3. If TLS verification later fails on an installed provider, the client checks whether the provider switched to public certificates for the same `proxyName`, moved to a new `proxyName` (re-pinning its new root), or reset to `setup.complete: false` (dropping the pin). Deleting the provider stack removes its saved pin.
+
+#### Provider API (`/api/v1`)
+
+Any app serving these JSON endpoints over HTTPS on `port` can act as a names provider (see fjord's [names-provider.md](https://github.com/daemonless/fjord/blob/main/docs/names-provider.md)). Authenticated calls send `Authorization: Bearer <key>`. Errors return 4xx/5xx with `{"error": "..."}`; `401` marks the client disconnected while leaving existing names working.
+
+| Endpoint | Auth | Contract |
+| :--- | :--- | :--- |
+| `GET /api/v1/status` | Bearer | Returns `{setup: {complete}, domain, proxyName, trustUrl}`. `domain` is the suffix appended to labels (`apps.lan`); `trustUrl` is where devices install the root CA when private. |
+| `GET /api/v1/trust` | Public | Returns `{needed, fingerprint, rootUrl}` (`rootUrl` serves the PEM root certificate, e.g. `/trust/root.crt`). |
+| `POST /api/v1/pair` | Public | Redeems `{code, client: {id, name, url}}`; returns `201 Created` with `{key, domain, proxyName, needed, fingerprint, rootUrl}`. |
+| `PUT /api/v1/me` | Bearer | Optional (`404`/`405` ignored). Sends `{id, name, url}` whenever the client's display name or URL changes. |
+| `GET /api/v1/probe` | Bearer | Query `address` and `port`; returns `{reachable, https, untrustedCert, self}`. Clients probe before creating a name (trying the host's other IPv4 addresses if needed) and refuse when `reachable` is `false` or `self` is `true` (loop against the provider's own listener). |
+| `GET /api/v1/hosts` | Bearer | Returns `{"hosts": [...]}`. Each host has `{id, name, extraNames, url, names, target: {address, port, https, acceptUntrusted}, access, trustedNetworks, ref, ownOrigin, icon}`. Clients identify their own hosts by `ref` (`<client>:<instance_id>:<stack>`, or `<client>:<instance_id>:<stack>/<service>`), treat other hosts' labels as taken, and skip offering names for targets already covered by a hand-made host (`ref` empty). |
+| `POST /api/v1/hosts` | Bearer | Body `{name, target, access: "home", ref}`, plus `ownOrigin: true` only when [`info.own_origin`](#21-info-application-metadata) is `true`. Returns `201 Created` with the host, or `409 Conflict` with the existing host if `ref` already exists. |
+| `PUT /api/v1/hosts/{id}` | Bearer | Replaces editable fields (`{name, extraNames, target, access, trustedNetworks, ref}`, plus `ownOrigin: true` when set; read-only fields `id`, `url`, `names`, and `icon` are omitted). Used on rename and when a stack's address or published `web_port` changes. |
+| `PUT /api/v1/hosts/{id}/icon` | Bearer | Optional (`404`/`405` ignored). Raw SVG, PNG, WebP, or JPEG body (at most 256 KB); sets `icon` on the host to `"<sha256[:16]>.<ext>"`. Clients re-send only when the 16-hex-char prefix differs. |
+| `DELETE /api/v1/hosts/{id}` | Bearer | Removes the host entry (on explicit removal or stack teardown). |
 
 ---
 
@@ -649,15 +686,17 @@ Clients are configured with each catalog's base URL (for example `https://catalo
 | :--- | :--- |
 | `catalog_name` | Shown in the store. |
 | `fjord_version` | The format version, `"0.1"`. |
+| `kind` | Optional catalog kind: `"apps"` (default when omitted) or `"bases"` (curated base OS images for persistent jails and containers). |
 | `maintainer` | Who publishes it. |
 | `icon` | The catalog's own icon, relative. |
 | `os` | The target operating systems for entries in this catalog in OCI spelling (`["freebsd"]`, `["linux"]`), unless an entry sets its own `os`. A client hides entries whose OS cannot run on the host. |
 | `generated` | When it was built (RFC 3339, UTC). |
 | `apps` | One entry per installable app: the manifest's `info`, plus `image` (without a tag), `manifest_url`, `architectures` (in Go/OCI spelling: `amd64`, `arm64`), `variants` (with each `image`, `version` and optional `aliases`; `[]` for stacks that span multiple images), optional `os`, optional `requires` (host capability tokens), optional `min_catalog_version` (minimum `major.minor` catalog schema version required by the entry, omitted for `"0.1"`; clients hide entries above their supported version), optional `hardware` summary (`gpu.mode`, `gpu.api`, `gpu.reason`), and for `class: stack` entries, `parts` (`[{id, name, image}]`, untagged) listing the sibling `class: part` component images the stack runs. |
+| `bases` | Present on `kind: "bases"` catalogs (for example `bases-freebsd` and `bases-linux`). Each entry describes a curated base OS image repository (`id`, `name`, `group`, `repo`, `description`, `recommended`, `default_tag`, `tags` pre-resolved from the registry at catalog build time, `os`, and `keep_alive` when the container needs a keep-alive command instead of an init system). |
 
 Two additional catalog fields are proposed but not implemented yet: top-level `catalog_version` (a release version of the catalog's content, separate from the wire format's `fjord_version`) and per-app `updated` (RFC 3339 timestamp of when that app's entry last changed).
 
-A client SHOULD refresh a catalog on its own, on a schedule (fjord: every 6 hours by default, set in Settings), and show when it last did. A catalog read only when someone clicks a button goes stale without anyone noticing. Catalogs leave out base images, `class: cli` tools, and `class: part` component images (which appear inside their stack's `parts` list instead).
+A client SHOULD refresh a catalog on its own, on a schedule (fjord: every 6 hours by default, set in Settings), and show when it last did. A catalog read only when someone clicks a button goes stale without anyone noticing. App catalogs (`kind: "apps"`) leave out base images (published separately under `kind: "bases"`), `class: cli` tools, and `class: part` component images (which appear inside their stack's `parts` list instead).
 
 ---
 
@@ -669,17 +708,18 @@ A client SHOULD refresh a catalog on its own, on a schedule (fjord: every 6 hour
 2. **Choices**: apply the picked answer to each [choice](#25-choices-questions-at-install): add and drop services, set variables, collect the asks.
 3. **App data**: pick the app data location. Relative `zfs_dataset` defaults resolve under it, in the stack's own folder; [path placeholders](#path-placeholders) expand.
 4. **Secrets**: reuse the secrets of kept app data; generate every required secret still empty ([rules](#secrets)).
-5. **Pre-flight**: refuse before changing anything if a declared [`requires`](#211-requires-host-capabilities) host capability is missing, a port or address is taken, or an image's chosen tag has no build for the host's architecture (every service's, not only the main image's). Nothing is written until it passes.
+5. **Pre-flight**: refuse before changing anything if `x-fjord.min_catalog_version` exceeds what the client supports, a declared [`requires`](#211-requires-host-capabilities) host capability is missing or unrecognized (fail closed), a port or address is taken, or an image's chosen tag has no build for the host's architecture (every service's, not only the main image's). Nothing is written until it passes.
 6. **Folders &amp; datasets**: create the stack's ZFS child dataset when the App Data location is a ZFS dataset mountpoint (else a plain directory), create its `zfs_dataset` subfolders, and apply `host_permissions` safely without traversing symlinks.
 7. **Networks**: put each service where [`networking`](#24-networking-and-hostnames-stacks) says; set [`hostnames`](#24-networking-and-hostnames-stacks) variables to service names.
-8. **`.env`**: write every value beside the compose. The compose is not edited.
-9. **Run**: hand it to the engine (`podman-compose` or, with the [bundle](#210-appjail-the-appjail-bundle), `appjail-director`), verify the containers stay up, and if a name was requested, register it with the names provider in the daemon.
+8. **`.env`**: write every value beside the compose, keeping `${VAR}` placeholders in `compose.yaml`.
+9. **Run**: hand it to the engine (`podman-compose` or, with the [bundle](#210-appjail-the-appjail-bundle), `appjail-director`), verify the containers stay up, and if a name was requested, probe and register it with the [names provider](#27-providesnames-names-and-https) in the daemon (filling [`info.name_env`](#21-info-application-metadata), passing those variables to the service, and recreating it if declared). When a running stack's address or published `web_port` later moves, the daemon updates its target on the provider.
 
 ### 4.2 Teardown
 
 1. **Stop**: stop the services and remove their containers or jails.
 2. **Data**: keep the app data unless the user asks to delete it. Deleting data destroys the app's own ZFS dataset and the snapshots the client took for it (including snapshots taken on a dataset shared with other apps, never touching another app's data).
 3. **Networks**: remove a stack's private network with the stack.
+4. **Names**: remove any host entries registered for the stack on the names provider (and drop the pinned root certificate if the deleted stack was the provider itself).
 
 ### 4.3 Update
 

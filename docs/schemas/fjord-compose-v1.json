@@ -21,6 +21,7 @@
             "id": { "type": "string", "pattern": "^[a-z0-9._-]+$" },
             "name": { "type": "string" },
             "description": { "type": "string" },
+            "notes": { "type": "string" },
             "category": { "type": "string" },
             "class": { "type": "string", "enum": ["service", "stack", "part", "agent", "cli", "gui"] },
             "icon": { "type": "string" },
@@ -65,35 +66,6 @@
             }
           }
         },
-        "requires": {
-          "type": "array",
-          "items": { "type": "string" }
-        },
-        "hardware": {
-          "type": "object",
-          "properties": {
-            "gpu": {
-              "type": "object",
-              "properties": {
-                "mode": { "type": "string", "enum": ["optional", "required"] },
-                "api": {
-                  "type": "array",
-                  "items": { "type": "string", "enum": ["vaapi", "opencl", "openvino", "vulkan", "cuda"] }
-                },
-                "reason": { "type": "string" },
-                "env": {
-                  "type": "object",
-                  "additionalProperties": { "type": "string" }
-                },
-                "hint": { "type": "string" },
-                "services": {
-                  "type": "array",
-                  "items": { "type": "string" }
-                }
-              }
-            }
-          }
-        },
         "variables": {
           "type": "array",
           "items": {
@@ -109,7 +81,9 @@
               "default": { "type": "string" },
               "optional": { "type": "boolean" },
               "generate": { "type": "boolean" },
-              "format": { "type": "string", "enum": ["hex", "base64"] },
+              "format": { "type": "string", "enum": ["hex", "base64", "password"] },
+              "needs": { "type": "string", "enum": ["domain"] },
+              "behind_proxy": { "type": "string" },
               "image": { "type": "string" },
               "on": { "type": "string" },
               "off": { "type": "string" },
@@ -168,6 +142,39 @@
         "networking": {
           "type": "object",
           "additionalProperties": { "type": "string" }
+        },
+        "requires": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "hardware": {
+          "type": "object",
+          "properties": {
+            "gpu": {
+              "type": "object",
+              "properties": {
+                "mode": { "type": "string", "enum": ["optional", "required"] },
+                "api": {
+                  "type": "array",
+                  "items": { "type": "string", "enum": ["vaapi", "opencl", "openvino", "vulkan", "cuda"] }
+                },
+                "vendors": {
+                  "type": "array",
+                  "items": { "type": "string", "enum": ["intel", "amd", "nvidia"] }
+                },
+                "reason": { "type": "string" },
+                "hint": { "type": "string" },
+                "env": {
+                  "type": "object",
+                  "additionalProperties": { "type": "string" }
+                },
+                "services": {
+                  "type": "array",
+                  "items": { "type": "string", "minLength": 1 }
+                }
+              }
+            }
+          }
         },
         "hostnames": {
           "type": "object",
@@ -295,6 +302,10 @@
               "additionalProperties": { "type": "string" }
             }
           }
+        },
+        "min_catalog_version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+$"
         }
       }
     }
