@@ -206,6 +206,7 @@ The top-level `name` is the app id. A client names the project after the stack i
 | `upstream_url` | No | The upstream project (source repository). |
 | `web_url` | No | The upstream project's website. |
 | `web_port` | No | The host port of the web UI: a literal (`"8096"`) or a variable reference (`${WEB_PORT}`). Gives the app an **Open** link. |
+| `web_container_port` | No | Integer container-side port serving the web UI (`1`–`65535`). Lets VNET/LAN-switch engines link directly to the container's IP even when no host NAT `ports:` mapping is declared. |
 | `web_https` | No | `true` when the web UI answers over HTTPS. |
 | `own_origin` | No | `true` when the app checks `Origin` and `Referer` against its own address (e.g. UniFi), so a [names provider](#27-providesnames-names-and-https) forwards those headers as the backend's own origin. |
 | `name_env` | No | A map of `VAR: template` filled when a [names provider](#27-providesnames-names-and-https) gives, changes, or removes the app's names: `{name}` for the primary hostname (e.g. `sabnzbd.apps.lan`, without scheme), `{names}` for all of its hostnames comma-separated, and `{proxy}` for the provider's source subnets or host addresses comma-separated. Used by apps that check a host allowlist (SABnzbd), trust only their reverse proxy (Home Assistant's `trusted_proxies`), or take a public URL in `.env` (`https://{name}`). |
@@ -610,6 +611,11 @@ Clients implementing `hardware.gpu` SHOULD follow four host safety rules:
 3. **Never auto-install kernel drivers**: Clients MUST NOT automatically install kernel modules (such as `drm-*-kmod` or firmware packages). Detect whether the host GPU is ready and leave driver installation to the administrator.
 4. **Declarative and reversible**: Resolve host device nodes at start time so moving a stack or passing a host GPU through to a VM degrades cleanly to CPU for `optional` apps, and toggling GPU off removes every injected device rule and `hardware.gpu.env` variable.
 
+### 2.13 `health` and `resources`
+
+- **`health`**: Optional structured readiness probe derived from the image's integration test config (`{type: "http" | "tcp", port, path, https, startup_seconds}`). Lets consumers (such as FreeCORE and Sylve) probe service readiness without adding runtime-specific `services.<svc>.healthcheck:` keys to Compose.
+- **`resources`**: Optional resource hints (`min_memory`, `recommended_memory`, `min_cpus`, `shm_size`) for pre-install host checks and hypervisor limit forms (such as FreeBSD `rctl`).
+
 ---
 
 ## 3. Catalog Distribution
@@ -692,8 +698,8 @@ Clients are configured with each catalog's base URL (for example `https://catalo
 | `icon` | The catalog's own icon, relative. |
 | `os` | The target operating systems for entries in this catalog in OCI spelling (`["freebsd"]`, `["linux"]`), unless an entry sets its own `os`. A client hides entries whose OS cannot run on the host. |
 | `generated` | When it was built (RFC 3339, UTC). |
-| `apps` | One entry per installable app: the manifest's `info`, plus `image` (without a tag), `manifest_url`, optional `manifest_sha256` (lowercase 64-hex SHA-256 of the manifest YAML), `architectures` (in Go/OCI spelling: `amd64`, `arm64`), `variants` (with each `image`, `version` and optional `aliases`; `[]` for stacks that span multiple images), optional `os`, optional `requires` (host capability tokens), optional `min_catalog_version` (minimum `major.minor` catalog schema version required by the entry, omitted for `"0.1"`; clients hide entries above their supported version), optional `hardware` summary (`gpu.mode`, `gpu.api`, `gpu.reason`), and for `class: stack` entries, `parts` (`[{id, name, image}]`, untagged) listing the sibling `class: part` component images the stack runs. |
-| `bases` | Present on `kind: "bases"` catalogs (for example `bases-freebsd` and `bases-linux`). Each entry describes a curated base OS image repository (`id`, `name`, `group`, `repo`, `description`, `recommended`, `default_tag`, `tags` pre-resolved from the registry at catalog build time, `os`, and `keep_alive` when the container needs a keep-alive command instead of an init system). |
+| `apps` | One entry per installable app: the manifest's `info`, plus `image` (without a tag), `manifest_url`, optional `manifest_sha256` (lowercase 64-hex SHA-256 of the manifest YAML), optional `service_count` (count of services in the default compose), optional `license` (SPDX identifier), optional `repository_url`, optional `tags` (lowercase discovery tags), `architectures` (in Go/OCI spelling: `amd64`, `arm64`), `variants` (with each `image`, `version` and optional `aliases`; `[]` for stacks that span multiple images), optional `os`, optional `requires` (host capability tokens), optional `min_catalog_version` (minimum `major.minor` catalog schema version required by the entry, omitted for `"0.1"`; clients hide entries above their supported version), optional `hardware` summary (`gpu.mode`, `gpu.api`, `gpu.vendors`, `gpu.reason`), and for `class: stack` entries, `parts` (`[{id, name, image}]`, untagged) listing the sibling `class: part` component images the stack runs. |
+| `bases` | Present on `kind: "bases"` catalogs (for example `bases-freebsd` and `bases-linux`). Each entry describes a curated base OS image repository (`id`, `name`, `group`, `repo`, `description`, `recommended`, `default_tag`, `tags` pre-resolved from the registry at catalog build time, `os`, optional `architectures`, optional `init` (`"rcd"`, `"exec"`, or `"none"`), optional `shell`, and `keep_alive` when the container needs a keep-alive command instead of an init system). |
 
 Two additional catalog fields are proposed but not implemented yet: top-level `catalog_version` (a release version of the catalog's content, separate from the wire format's `fjord_version`) and per-app `updated` (RFC 3339 timestamp of when that app's entry last changed).
 

@@ -147,12 +147,23 @@ permissions:
 
 jobs:
   catalog:
-    uses: daemonless/fjord-catalog/.github/workflows/build.yml@main
+    uses: daemonless/fjord-catalog/.github/workflows/build.yml@v1
     with:
       sign: true   # Optional: publish keyless Sigstore .sigstore.json bundles
 ```
 
 Enable **Settings -> Pages -> Source: GitHub Actions** on the repository, run the workflow, and add `https://<you>.github.io/<repo>/v1/myapps` in **Settings -> Catalogs**. The reusable workflow runs `--strict` schema validation, verifies OCI image tags exist (`verify-tags: true`), and enforces a deletion ratchet (`max-drop-percent: 10`) automatically.
+
+### Running outside GitHub Actions (Forgejo, Woodpecker, or cron)
+
+If you host repositories on Forgejo, Gitea, or GitLab, run the prebuilt multi-arch builder container image (`ghcr.io/daemonless/fjord-catalog:v1`, which bundles `fjord-catalog`, Python, and `dbuild`) directly in your CI pipeline:
+
+```sh
+podman run --rm -v "$PWD:/work" ghcr.io/daemonless/fjord-catalog:v1 \
+  --strict --verify-tags --sources /work/sources.yaml --repos-dir /work/repos --out /work/out/v1
+```
+
+For `from_containerfile: true` sources hosted outside GitHub, set `registry:` on the source in `sources.yaml` (for example `registry: registry.example.com/team`). Pass `--overrides-dir` (or `overrides-dir` in `build.yml`) to overlay local `*.yaml` overrides without forking `fjord-catalog`.
 
 ### Testing a catalog locally
 
