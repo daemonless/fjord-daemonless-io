@@ -644,6 +644,7 @@ Clients are configured with each catalog's base URL (for example `https://catalo
       "web_url": "https://immich.app/",
       "image": "ghcr.io/daemonless/immich-server",
       "manifest_url": "manifests/immich.yaml",
+      "manifest_sha256": "84a583993d53856b...",
       "version": "v3.3.5",
       "architectures": ["amd64"],
       "variants": [],
@@ -691,10 +692,12 @@ Clients are configured with each catalog's base URL (for example `https://catalo
 | `icon` | The catalog's own icon, relative. |
 | `os` | The target operating systems for entries in this catalog in OCI spelling (`["freebsd"]`, `["linux"]`), unless an entry sets its own `os`. A client hides entries whose OS cannot run on the host. |
 | `generated` | When it was built (RFC 3339, UTC). |
-| `apps` | One entry per installable app: the manifest's `info`, plus `image` (without a tag), `manifest_url`, `architectures` (in Go/OCI spelling: `amd64`, `arm64`), `variants` (with each `image`, `version` and optional `aliases`; `[]` for stacks that span multiple images), optional `os`, optional `requires` (host capability tokens), optional `min_catalog_version` (minimum `major.minor` catalog schema version required by the entry, omitted for `"0.1"`; clients hide entries above their supported version), optional `hardware` summary (`gpu.mode`, `gpu.api`, `gpu.reason`), and for `class: stack` entries, `parts` (`[{id, name, image}]`, untagged) listing the sibling `class: part` component images the stack runs. |
+| `apps` | One entry per installable app: the manifest's `info`, plus `image` (without a tag), `manifest_url`, optional `manifest_sha256` (lowercase 64-hex SHA-256 of the manifest YAML), `architectures` (in Go/OCI spelling: `amd64`, `arm64`), `variants` (with each `image`, `version` and optional `aliases`; `[]` for stacks that span multiple images), optional `os`, optional `requires` (host capability tokens), optional `min_catalog_version` (minimum `major.minor` catalog schema version required by the entry, omitted for `"0.1"`; clients hide entries above their supported version), optional `hardware` summary (`gpu.mode`, `gpu.api`, `gpu.reason`), and for `class: stack` entries, `parts` (`[{id, name, image}]`, untagged) listing the sibling `class: part` component images the stack runs. |
 | `bases` | Present on `kind: "bases"` catalogs (for example `bases-freebsd` and `bases-linux`). Each entry describes a curated base OS image repository (`id`, `name`, `group`, `repo`, `description`, `recommended`, `default_tag`, `tags` pre-resolved from the registry at catalog build time, `os`, and `keep_alive` when the container needs a keep-alive command instead of an init system). |
 
 Two additional catalog fields are proposed but not implemented yet: top-level `catalog_version` (a release version of the catalog's content, separate from the wire format's `fjord_version`) and per-app `updated` (RFC 3339 timestamp of when that app's entry last changed).
+
+A catalog MAY also publish a sibling Sigstore bundle (`catalog.json.sigstore.json`, and `catalogs.json.sigstore.json` for a hub directory) produced by `cosign sign-blob --bundle`. Combined with per-app `manifest_sha256`, consumers can verify both the catalog index and every fetched manifest without requiring private keys; unsigned third-party catalogs remain valid.
 
 A client SHOULD refresh a catalog on its own, on a schedule (fjord: every 6 hours by default, set in Settings), and show when it last did. A catalog read only when someone clicks a button goes stale without anyone noticing. App catalogs (`kind: "apps"`) leave out base images (published separately under `kind: "bases"`), `class: cli` tools, and `class: part` component images (which appear inside their stack's `parts` list instead).
 
