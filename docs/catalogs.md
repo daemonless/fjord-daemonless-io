@@ -53,18 +53,38 @@ A published catalog directory contains three parts, using relative paths so it c
 
 ```text
 https://catalog.example.org/v1/myapps/
-├── catalog.json          # App or base index (names, categories, versions, variants, archs)
+├── catalog.json               # App or base index (names, categories, versions, variants, archs, manifest_sha256)
+├── catalog.json.sigstore.json # Optional keyless Sigstore cosign bundle signing catalog.json
 ├── manifests/
-│   ├── radarr.yaml       # Standard compose.yaml + x-fjord metadata block
-│   └── immich.yaml       # Multi-service stack compose + choices + networking
+│   ├── radarr.yaml            # Standard compose.yaml + x-fjord metadata block
+│   └── immich.yaml            # Multi-service stack compose + choices + networking
 └── icons/
-    ├── radarr.svg        # Self-hosted icons (at most 64 KB each)
+    ├── radarr.svg             # Self-hosted icons (at most 64 KB each)
     └── immich.svg
 ```
 
-- **`catalog.json`** is the fast discovery index downloaded on refresh. It carries titles, categories, descriptions, relative icon and manifest URLs, CPU architectures, release variants, and upstream versions.
+- **`catalog.json`** is the fast discovery index downloaded on refresh. It carries titles, categories, descriptions, relative icon and manifest URLs, `manifest_sha256` checksums, CPU architectures, release variants, and upstream versions.
+- **`catalog.json.sigstore.json`** (published for all official `catalog.daemonless.io` feeds and `catalogs.json`) is a keyless Sigstore bundle signing `catalog.json`. Combined with `manifest_sha256`, it binds every `manifests/<id>.yaml` back to the GitHub Actions workflow that built it without shipping long-lived private keys.
 - **`manifests/<id>.yaml`** is a valid Compose file with one extra top-level `x-fjord:` block. Versions stay in `catalog.json` rather than inside the manifest so manifests stay stable across routine image rebuilds.
 - **Base catalogs (`kind: "bases"`)** ship a `bases[]` array with pre-resolved OCI tag lists so the **Create your own** jail/container picker renders instantly without live registry round-trips.
+
+### Verifying official catalog signatures
+
+Every official feed on `catalog.daemonless.io` (plus `v1/catalogs.json`) can be verified offline with [`cosign`](https://docs.sigstore.dev/cosign/system_config/installation/), pinning both the reusable `fjord-catalog` builder workflow and the `daemonless/daemonless` caller repository:
+
+```sh
+fetch https://catalog.daemonless.io/v1/daemonless/catalog.json
+fetch https://catalog.daemonless.io/v1/daemonless/catalog.json.sigstore.json
+
+cosign verify-blob \
+  --bundle catalog.json.sigstore.json \
+  --certificate-identity https://github.com/daemonless/fjord-catalog/.github/workflows/build.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-github-workflow-repository daemonless/daemonless \
+  catalog.json
+```
+
+Once `catalog.json` is verified, compare each fetched `manifests/<id>.yaml` against its `manifest_sha256` field in `catalog.json`. Unsigned third-party catalogs remain fully supported.
 
 See the [FJORD Specification](spec.md#3-catalog-distribution) for the full wire format and JSON schemas.
 
@@ -128,9 +148,11 @@ permissions:
 jobs:
   catalog:
     uses: daemonless/fjord-catalog/.github/workflows/build.yml@main
+    with:
+      sign: true   # Optional: publish keyless Sigstore .sigstore.json bundles
 ```
 
-Enable **Settings -> Pages -> Source: GitHub Actions** on the repository, run the workflow, and add `https://<you>.github.io/<repo>/v1/myapps` in **Settings -> Catalogs**.
+Enable **Settings -> Pages -> Source: GitHub Actions** on the repository, run the workflow, and add `https://<you>.github.io/<repo>/v1/myapps` in **Settings -> Catalogs**. The reusable workflow runs `--strict` schema validation, verifies OCI image tags exist (`verify-tags: true`), and enforces a deletion ratchet (`max-drop-percent: 10`) automatically.
 
 ### Testing a catalog locally
 
@@ -139,12 +161,12 @@ You can build and preview a catalog straight from local repositories without pus
 ```sh
 git clone https://github.com/daemonless/fjord-catalog
 cd fjord-catalog
-go run . --sources /path/to/sources.yaml --repos-dir /path/to/repos --out ./out
+go run . --strict --sources /path/to/sources.yaml --repos-dir /path/to/repos --out ./out
 python3 -m http.server -d ./out/myapps 8099
 ```
 
-Point `fjord` at `http://<host>:8099` in **Settings -> Catalogs** to test your manifests live in the install wizard. You can also check any individual manifest or `catalog.json` offline before publishing:
+Point `fjord` at `http://<host>:8099` in **Settings -> Catalogs** to test your manifests live in the install wizard. You can also validate any `sources.yaml`, individual manifest, `catalog.json`, or built catalog directory offline before publishing:
 
 ```sh
-fjord validate manifests/myapp.yaml
+go run . validate /path/to/sources.yaml ./out
 ```
