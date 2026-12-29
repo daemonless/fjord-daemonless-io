@@ -42,3 +42,5 @@ jobs:
       - run: pip install -r requirements.txt
       - run: make build
       - run: FJORD_SRC=_fjord make build-demo
+      - name: Smoke-test built demo in headless Chrome
+        run: FJORD_SRC=_fjord make smoke-demo
